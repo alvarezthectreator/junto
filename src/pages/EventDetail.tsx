@@ -50,6 +50,8 @@ export interface EventAttendee extends Attendee {
 export interface EventDetailData {
   id: string;
   host_id?: string;
+  created_at?: string;
+  createdAt?: string;
   title: string;
   host: {
     name: string;
@@ -373,6 +375,8 @@ const resolvedHostAvatar = hostAvatarImage || event.host.avatar;
   const applicationStorageKey = `junto-event-application-${event.id}`;
   const billingDetails = getBillingTierDetails(event);
   const isSquadEvent = Boolean((event as any).is_squad_event || (event as any).squad_event);
+  const cancellationWindowPercent = 20;
+  const cancellationPenaltyPercent = 5;
 
   // ---- Cancellation window helpers ----
   function getEventDateTime(dateStr: string, timeStr: string): Date | null {
@@ -395,22 +399,38 @@ const resolvedHostAvatar = hostAvatarImage || event.host.avatar;
     return new Date(year, month - 1, day, hours, minutes);
   }
 
-  function getCancellationConsequence(dateStr: string, timeStr: string) {
+  function getCancellationConsequence(dateStr: string, timeStr: string, createdAtStr?: string) {
     const eventDateTime = getEventDateTime(dateStr, timeStr);
     if (!eventDateTime) {
-      return { hoursUntilEvent: Infinity, isPenalized: false, penaltyPercent: 0 };
+      return {
+        isPenalized: false,
+        penaltyPercent: 0,
+        cancellationWindowPercent,
+        leadTimePercentElapsed: 0,
+      };
     }
 
-    const hoursUntilEvent = (eventDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
-    const isPenalized = hoursUntilEvent < 6;
-    const penaltyPercent = isPenalized ? 5 : 0;
+    const createdAt = createdAtStr ? new Date(createdAtStr) : new Date();
+    const safeCreatedAt = Number.isNaN(createdAt.getTime()) ? new Date() : createdAt;
+    const leadTimeMs = Math.max(eventDateTime.getTime() - safeCreatedAt.getTime(), 0);
+    const cancellationWindowMs = leadTimeMs * (cancellationWindowPercent / 100);
+    const now = Date.now();
+    const isPenalized = now >= eventDateTime.getTime() - cancellationWindowMs;
+    const leadTimePercentElapsed = leadTimeMs > 0
+      ? Math.min(100, Math.max(0, ((now - safeCreatedAt.getTime()) / leadTimeMs) * 100))
+      : 100;
 
-    return { hoursUntilEvent, isPenalized, penaltyPercent };
+    return {
+      isPenalized,
+      penaltyPercent: isPenalized ? cancellationPenaltyPercent : 0,
+      cancellationWindowPercent,
+      leadTimePercentElapsed,
+    };
   }
 
   const cancellationConsequence = useMemo(
-    () => getCancellationConsequence(event.date, event.time),
-    [event.date, event.time]
+    () => getCancellationConsequence(event.date, event.time, event.created_at || event.createdAt),
+    [event.date, event.time, event.created_at, event.createdAt]
   );
 
   const applicationTimeline = useMemo(() => {
@@ -978,7 +998,7 @@ const openHostProfile = async () => {
             id: `activity-${Date.now()}`,
             eventId: event.id,
             title: 'Late cancellation',
-            detail: `Reliability score reduced by ${penaltyPercent}% for cancelling within the 6-hour window.`,
+            detail: `Reliability score reduced by ${penaltyPercent}% for cancelling inside the last ${cancellationConsequence.cancellationWindowPercent}% of lead time.`,
             type: 'cancellation',
             createdAt: new Date().toISOString(),
             actorName: currentUserSnapshot?.name || 'Guest',
@@ -1704,13 +1724,13 @@ const activeTabButton = 'bg-gradient-to-r from-[#F59E0B] to-[#FB923C] text-white
                       <p className="text-sm text-gray-300">
                         {cancellationConsequence.isPenalized ? (
                           <>
-                            ⚠️ This event starts in {Math.max(0, Math.round(cancellationConsequence.hoursUntilEvent))}h. Cancelling an accepted spot now
-                            will reduce your reliability score by {cancellationConsequence.penaltyPercent}%.
+                            ⚠️ This event is inside the last {cancellationConsequence.cancellationWindowPercent}% of its lead time.
+                            Cancelling an accepted spot now will reduce your reliability score by {cancellationConsequence.penaltyPercent}%.
                           </>
                         ) : (
                           <>
-                            ✅ You can cancel free of charge up until 6 hours before the event. Inside that window, cancelling an
-                            accepted spot reduces your reliability score by 5%.
+                            ✅ You can cancel free of charge until the last {cancellationConsequence.cancellationWindowPercent}% of the time between event creation and start.
+                            Inside that window, cancelling an accepted spot reduces your reliability score by {cancellationPenaltyPercent}%.
                           </>
                         )}
                       </p>
@@ -2097,11 +2117,9 @@ avatar: resolvedHostAvatar,
                 <div className="flex items-start gap-2">
                   <AlertCircle size={18} className="mt-0.5 flex-shrink-0 text-red-400" />
                   <div>
-                    <p className="text-sm font-semibold text-red-300">
-                      Event starts in {Math.max(0, Math.round(cancellationConsequence.hoursUntilEvent))}h
-                    </p>
+                    <p className="text-sm font-semibold text-red-300">Penalty window active</p>
                     <p className="mt-1 text-sm text-red-200">
-                      You're cancelling inside the 6-hour window. Your reliability score will drop by{' '}
+                      You're cancelling inside the last {cancellationConsequence.cancellationWindowPercent}% of the lead time. Your reliability score will drop by{' '}
                       {cancellationConsequence.penaltyPercent}%.
                     </p>
                   </div>
@@ -2114,7 +2132,7 @@ avatar: resolvedHostAvatar,
                   <div>
                     <p className="text-sm font-semibold text-green-300">No penalty</p>
                     <p className="mt-1 text-sm text-green-200">
-                      You're outside the 6-hour cancellation window, so your reliability score won't be affected.
+                      You're outside the penalty window, so your reliability score won't be affected.
                     </p>
                   </div>
                 </div>

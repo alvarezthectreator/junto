@@ -179,7 +179,7 @@ export const Help: React.FC<HelpProps> = ({ onNavigate = () => {}, isLightMode =
       category: "Safety",
       question: "What is the Reliability Score?",
       answer:
-        "Your Reliability Score shows how trustworthy you are (0-100%). It goes up when you complete outings and get good ratings. It goes down if you cancel inside the cancellation window (-10) or don't show up (-25).",
+        "Your Reliability Score shows how trustworthy you are (0-100%). It goes up when you complete outings and get good ratings. It goes down if you cancel inside the cancellation window or don't show up (-25).",
     },
     {
       id: "7",
@@ -200,7 +200,7 @@ export const Help: React.FC<HelpProps> = ({ onNavigate = () => {}, isLightMode =
       category: "Cancellations",
       question: "What is the cancellation window?",
       answer:
-        "The cancellation window is 20% of the time between event creation and the event start time. For a 7-day event, it's ~34 hours. You can cancel outside the window for free, but inside the window, you lose -10 points.",
+        "The cancellation window is the last 20% of the time between event creation and the event start time. If an event was created only 2 hours before it starts, the free window is 24 minutes. You can cancel outside the window for free, but inside the window, your reliability score is reduced by 5%.",
     },
     {
       id: "10",

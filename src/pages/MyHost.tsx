@@ -1023,14 +1023,14 @@ function CreateEventModal({
                 (e.currentTarget as any).style.borderColor = isLightMode ? "rgba(36,27,16,0.1)" : "#1a1a1a";
               }}
             >
-              <option value="strict">Strict - No refunds (until 48h before)</option>
-              <option value="moderate">Moderate - 50% refund (until 24h before)</option>
-              <option value="flexible">Flexible - Full refund (until 12h before)</option>
+              <option value="strict">Strict - 0% refund</option>
+              <option value="moderate">Moderate - 50% refund</option>
+              <option value="flexible">Flexible - 100% refund</option>
             </select>
             <p style={{ fontSize: 11, color: "#999", marginTop: 6, fontStyle: "italic" }}>
-              {formData.cancellationPolicy === 'strict' && '❌ No refunds allowed'}
-              {formData.cancellationPolicy === 'moderate' && '⚠️ 50% refund if cancelled 24+ hours before'}
-              {formData.cancellationPolicy === 'flexible' && '✅ Full refund if cancelled 12+ hours before'}
+              {formData.cancellationPolicy === 'strict' && '❌ 0% refund'}
+              {formData.cancellationPolicy === 'moderate' && '⚠️ 50% refund'}
+              {formData.cancellationPolicy === 'flexible' && '✅ 100% refund'}
             </p>
           </div>
 
