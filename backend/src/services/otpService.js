@@ -51,7 +51,7 @@ function buildOtpEmailBody(otp, displayName) {
       <html>
         <body style="font-family: Arial, sans-serif; background-color: #f5f5f5; padding: 20px;">
           <div style="background-color: white; max-width: 600px; margin: 0 auto; padding: 20px; border-radius: 8px;">
-            <h2 style="color: #333; margin-bottom: 20px;">Wantuu Verification Code</h2>
+            <h2 style="color: #333; margin-bottom: 20px;">ferification Code</h2>
             <p style="color: #555; font-size: 14px; margin-bottom: 20px;">Hi ${displayName},</p>
             <p style="color: #555; font-size: 14px; margin-bottom: 30px;">Your verification code is:</p>
             <div style="background-color: #f0f0f0; padding: 15px; text-align: center; border-radius: 5px; margin-bottom: 20px;">

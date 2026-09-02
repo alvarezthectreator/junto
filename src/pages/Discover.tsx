@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, Flame, Loader2, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { EventCard } from '../components/EventCard';
-import { EventsMap } from '../components/EventsMap';
 import { type EventDetailData } from './EventDetail';
 import { discoverEvents, toEventDetail } from '../data/discoverEvents';
 import * as API from '../services/api';
@@ -720,27 +719,6 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
           <span>{feedNotice}</span>
         </div>
       )}
-
-      {/* Map Section */}
-      <div className="mb-8 sm:mb-10">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-3 gap-3">
-          <div className="min-w-0">
-            <h3 className="text-xl sm:text-2xl font-serif font-bold text-white">
-              Vibes{' '}
-              <span className="italic text-gradient font-normal">
-                on the map.
-              </span>
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              See what's happening around you in real time.
-            </p>
-          </div>
-          <button className="text-xs sm:text-sm text-[#F59E0B] hover:text-[#FB923C] font-medium transition-colors flex-shrink-0">
-            Expand →
-          </button>
-        </div>
-        <EventsMap events={displayedEvents} />
-      </div>
 
       {/* Feed Grid with Action Buttons */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pb-12">

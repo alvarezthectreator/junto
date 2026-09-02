@@ -78,6 +78,10 @@ function summarizeMessage(message?: MessageRecord) {
     const payload = parseEventRequestMessage(text);
     return payload?.title ? `Event request: ${payload.title}` : 'Event request';
   }
+  if (message.type === 'cancellation_request') {
+    const payload = parseCancellationRequestMessage(text);
+    return payload?.title ? `Cancellation request: ${payload.title}` : 'Cancellation request';
+  }
   if (message.type === 'system') return text || 'System message';
   return text;
 }
@@ -138,6 +142,30 @@ function parseEventRequestMessage(content?: string): ParsedEventRequest | null {
   try {
     const parsed = JSON.parse(content) as ParsedEventRequest;
     return parsed?.__event_request__ ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+type ParsedCancellationRequest = {
+  __cancellation_request__?: boolean;
+  title?: string;
+  reasonCategory?: string;
+  reasonLabel?: string;
+  note?: string;
+  senderName?: string;
+  recipientName?: string;
+  createdAt?: string;
+  penaltyPercent?: number;
+  cancellationWindowPercent?: number;
+};
+
+function parseCancellationRequestMessage(content?: string): ParsedCancellationRequest | null {
+  if (!content) return null;
+
+  try {
+    const parsed = JSON.parse(content) as ParsedCancellationRequest;
+    return parsed?.__cancellation_request__ ? parsed : null;
   } catch {
     return null;
   }
@@ -422,6 +450,7 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
               const signal = parsedSignals[index];
               const previousSignals = parsedSignals.slice(0, index).filter(Boolean) as ParsedWebRTCSignal[];
               const parsedEventRequest = parseEventRequestMessage(String(message.content || ''));
+              const parsedCancellationRequest = parseCancellationRequestMessage(String(message.content || ''));
               const senderIsCurrent = String(message.sender_id) === String(currentUser.id);
               const senderName = friendlyName(
                 message.sender_display_name,
@@ -448,7 +477,11 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
                 id: String(message.id),
                 from: senderName,
                 mine: senderIsCurrent,
-                type: parsedEventRequest ? 'event_request' : ((message.message_type || 'text') as MessageRecord['type']),
+                type: parsedEventRequest
+                  ? 'event_request'
+                  : parsedCancellationRequest
+                    ? 'cancellation_request'
+                    : ((message.message_type || 'text') as MessageRecord['type']),
                 text: message.content || '',
                 url: message.media_url || undefined,
                 time: new Date(message.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -683,6 +716,7 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
             const signal = parsedSignals[index];
             const previousSignals = parsedSignals.slice(0, index).filter(Boolean) as ParsedWebRTCSignal[];
             const parsedEventRequest = parseEventRequestMessage(String(message.content || ''));
+            const parsedCancellationRequest = parseCancellationRequestMessage(String(message.content || ''));
             const senderIsCurrent = String(message.sender_id) === String(currentUser?.id);
             const senderName = friendlyName(
               message.sender_display_name,
@@ -712,7 +746,11 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
               id: String(message.id),
               from: senderName,
               mine: senderIsCurrent,
-              type: parsedEventRequest ? 'event_request' : ((message.message_type || 'text') as MessageRecord['type']),
+              type: parsedEventRequest
+                ? 'event_request'
+                : parsedCancellationRequest
+                  ? 'cancellation_request'
+                  : ((message.message_type || 'text') as MessageRecord['type']),
               text: message.content || '',
               url: message.media_url || undefined,
               time: new Date(message.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -1183,6 +1221,7 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
                   : friendlyName(message.from, activeConversationData?.name, 'Sender');
                 const messageText = coerceMessageText(message.text);
                 const parsedEventRequest = parseEventRequestMessage(messageText);
+                const parsedCancellationRequest = parseCancellationRequestMessage(messageText);
                 const callTone = message.type === 'system' ? getCallSummaryTone(messageText) : 'neutral';
                 const CallIcon = message.type === 'system' ? getCallSummaryIcon(messageText) : undefined;
                 const isCallSummary = message.type === 'system' && /call/i.test(messageText);
@@ -1238,6 +1277,25 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
                               >
                                 X
                               </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {message.type === 'cancellation_request' && parsedCancellationRequest && (
+                          <div className="space-y-3">
+                            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-amber-300">Cancellation request</p>
+                              <p className="mt-2 text-sm font-semibold text-white">{parsedCancellationRequest.title || 'Event'}</p>
+                              <p className="mt-1 text-xs text-gray-300">
+                                {parsedCancellationRequest.senderName || 'Guest'} wants to cancel this accepted request.
+                              </p>
+                              <div className="mt-3 space-y-1 text-xs text-gray-300">
+                                <p>Reason: {parsedCancellationRequest.reasonLabel || parsedCancellationRequest.reasonCategory || 'Other'}</p>
+                                {typeof parsedCancellationRequest.penaltyPercent === 'number' && parsedCancellationRequest.penaltyPercent > 0 && (
+                                  <p>Penalty applied: -{parsedCancellationRequest.penaltyPercent}% reliability score</p>
+                                )}
+                                {parsedCancellationRequest.note ? <p>Note: {parsedCancellationRequest.note}</p> : null}
+                              </div>
                             </div>
                           </div>
                         )}

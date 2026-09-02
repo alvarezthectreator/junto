@@ -183,6 +183,13 @@ const BILLING_TIER_DETAILS = {
 
 const POST_AUTH_REDIRECT_KEY = 'junto-post-auth-redirect';
 const PENDING_EVENT_JOIN_KEY = 'junto-pending-event-join';
+const cancellationReasonOptions = [
+  { value: 'something_came_up', label: 'Something came up' },
+  { value: 'finances', label: 'Finances' },
+  { value: 'location_far', label: 'Location is too far' },
+  { value: 'sick', label: 'Feeling unwell' },
+  { value: 'other', label: 'Other' },
+];
 
 function getBillingTierDetails(event: any) {
   const tier = Number(event?.billing_tier || event?.billingTier || 1) as 1 | 2 | 3 | 4;
@@ -259,6 +266,12 @@ export const EventDetail: React.FC<EventDetailProps> = ({ eventId, eventData, on
   const [applicationStatus, setApplicationStatus] = useState<'none' | 'pending' | 'accepted' | 'declined'>('none');
   const [applicationNote, setApplicationNote] = useState('');
   const [applicationUpdatedAt, setApplicationUpdatedAt] = useState('');
+  const [applicationAcceptedAt, setApplicationAcceptedAt] = useState('');
+  const [applicationBackendId, setApplicationBackendId] = useState('');
+  const [applicationCancellationStatus, setApplicationCancellationStatus] = useState('none');
+  const [applicationCancellationReason, setApplicationCancellationReason] = useState('');
+  const [applicationCancellationNote, setApplicationCancellationNote] = useState('');
+  const [applicationCancellationRequestedAt, setApplicationCancellationRequestedAt] = useState('');
   const [showApplicationModal, setShowApplicationModal] = useState(false);
   const [applicationText, setApplicationText] = useState('');
   const [applicationLoaded, setApplicationLoaded] = useState(false);
@@ -273,7 +286,10 @@ const [wellbeingCheckSent, setWellbeingCheckSent] = useState(false);
 const [showWellbeingModal, setShowWellbeingModal] = useState(false);
 const [wellbeingAnswer, setWellbeingAnswer] = useState<'safe' | 'unsafe' | 'okay' | null>(null);
 const [wellbeingSubmitted, setWellbeingSubmitted] = useState(false);
-const [showCancelConfirmModal, setShowCancelConfirmModal] = useState(false);
+const [showCancellationRequestModal, setShowCancellationRequestModal] = useState(false);
+const [cancellationRequestReason, setCancellationRequestReason] = useState('something_came_up');
+const [cancellationRequestNote, setCancellationRequestNote] = useState('');
+const [cancellationRequestSubmitting, setCancellationRequestSubmitting] = useState(false);
 const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
 const [gpsCheckedIn, setGpsCheckedIn] = useState(false);
@@ -429,8 +445,8 @@ const resolvedHostAvatar = hostAvatarImage || event.host.avatar;
   }
 
   const cancellationConsequence = useMemo(
-    () => getCancellationConsequence(event.date, event.time, event.created_at || event.createdAt),
-    [event.date, event.time, event.created_at, event.createdAt]
+    () => getCancellationConsequence(event.date, event.time, applicationAcceptedAt || event.created_at || event.createdAt),
+    [event.date, event.time, event.created_at, event.createdAt, applicationAcceptedAt]
   );
 
   const applicationTimeline = useMemo(() => {
@@ -588,13 +604,29 @@ setGuestList(realAttendees.length > 0 ? realAttendees : currentAttendees);
     }
 
     try {
-      const parsed = JSON.parse(savedApplication) as { status?: string; note?: string; updatedAt?: string };
+      const parsed = JSON.parse(savedApplication) as {
+        status?: string;
+        note?: string;
+        updatedAt?: string;
+        acceptedAt?: string;
+        backendId?: string;
+        cancellationStatus?: string;
+        cancellationReason?: string;
+        cancellationNote?: string;
+        cancellationRequestedAt?: string;
+      };
       const normalizedStatus = normalizeApplicationStatus(parsed.status);
       if (normalizedStatus !== 'none') {
         const currentUserSnapshot = readCurrentUserSnapshot();
         setApplicationStatus(normalizedStatus);
         setApplicationNote(parsed.note ?? '');
         setApplicationUpdatedAt((parsed as any).updatedAt || '');
+        setApplicationAcceptedAt((parsed as any).acceptedAt || '');
+        setApplicationBackendId((parsed as any).backendId || '');
+        setApplicationCancellationStatus((parsed as any).cancellationStatus || 'none');
+        setApplicationCancellationReason((parsed as any).cancellationReason || '');
+        setApplicationCancellationNote((parsed as any).cancellationNote || '');
+        setApplicationCancellationRequestedAt((parsed as any).cancellationRequestedAt || '');
         if (normalizedStatus === 'pending' || normalizedStatus === 'accepted') {
           setGuestList((current) => [
             {
@@ -632,9 +664,27 @@ setGuestList(realAttendees.length > 0 ? realAttendees : currentAttendees);
         status: applicationStatus,
         note: applicationNote,
         updatedAt: applicationUpdatedAt || new Date().toISOString(),
+        acceptedAt: applicationAcceptedAt || undefined,
+        backendId: applicationBackendId || undefined,
+        cancellationStatus: applicationCancellationStatus || undefined,
+        cancellationReason: applicationCancellationReason || undefined,
+        cancellationNote: applicationCancellationNote || undefined,
+        cancellationRequestedAt: applicationCancellationRequestedAt || undefined,
       })
     );
-  }, [applicationStatus, applicationNote, applicationUpdatedAt, applicationStorageKey, applicationLoaded]);
+  }, [
+    applicationStatus,
+    applicationNote,
+    applicationUpdatedAt,
+    applicationAcceptedAt,
+    applicationBackendId,
+    applicationCancellationStatus,
+    applicationCancellationReason,
+    applicationCancellationNote,
+    applicationCancellationRequestedAt,
+    applicationStorageKey,
+    applicationLoaded,
+  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !applicationLoaded || !currentUserId) {
@@ -683,10 +733,22 @@ setGuestList(realAttendees.length > 0 ? realAttendees : currentAttendees);
 
         const nextNote = String(currentApplication.message || currentApplication.note || applicationNote || '');
         const nextUpdatedAt = String(currentApplication.updated_at || currentApplication.updatedAt || currentApplication.created_at || new Date().toISOString());
+        const nextAcceptedAt = String(currentApplication.accepted_at || currentApplication.acceptedAt || applicationAcceptedAt || '');
+        const nextCancellationStatus = String(currentApplication.cancellation_request_status || currentApplication.cancellationRequestStatus || 'none');
+        const nextCancellationReason = String(currentApplication.cancellation_reason_category || currentApplication.cancellationReasonCategory || '');
+        const nextCancellationNote = String(currentApplication.cancellation_reason_note || currentApplication.cancellationReasonNote || '');
+        const nextCancellationRequestedAt = String(currentApplication.cancellation_requested_at || currentApplication.cancellationRequestedAt || '');
+        const nextBackendId = String(currentApplication.id || currentApplication.application_id || currentApplication.backend_id || applicationBackendId || '');
 
         setApplicationStatus(nextStatus);
         setApplicationNote(nextNote);
         setApplicationUpdatedAt(nextUpdatedAt);
+        setApplicationAcceptedAt(nextAcceptedAt);
+        setApplicationBackendId(nextBackendId);
+        setApplicationCancellationStatus(nextCancellationStatus || 'none');
+        setApplicationCancellationReason(nextCancellationReason);
+        setApplicationCancellationNote(nextCancellationNote);
+        setApplicationCancellationRequestedAt(nextCancellationRequestedAt);
 
         if (nextStatus === 'accepted') {
           const currentUserSnapshot = readCurrentUserSnapshot();
@@ -717,7 +779,13 @@ setGuestList(realAttendees.length > 0 ? realAttendees : currentAttendees);
                   status: nextStatus,
                   message: nextNote,
                   updated_at: nextUpdatedAt,
-                  backend_id: application.backend_id || String(currentApplication.id || currentApplication.application_id || ''),
+                  accepted_at: nextAcceptedAt || application.accepted_at,
+                  cancellation_request_status: nextCancellationStatus || application.cancellation_request_status || 'none',
+                  cancellation_reason_category: nextCancellationReason || application.cancellation_reason_category,
+                  cancellation_reason_note: nextCancellationNote || application.cancellation_reason_note,
+                  cancellation_requested_at: nextCancellationRequestedAt || application.cancellation_requested_at,
+                  cancellation_penalty_percent: currentApplication.cancellation_penalty_percent || application.cancellation_penalty_percent || 0,
+                  backend_id: application.backend_id || nextBackendId,
                   source: 'api',
                 }
               : application
@@ -1015,7 +1083,7 @@ const openHostProfile = async () => {
     setApplicationUpdatedAt('');
     setApplicationText('');
     setShowApplicationModal(false);
-    setShowCancelConfirmModal(false);
+    setShowCancellationRequestModal(false);
     setGuestList((current) => current.filter((attendee) => attendee.id !== 'you'));
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(applicationStorageKey);
@@ -1038,14 +1106,92 @@ const openHostProfile = async () => {
     window.setTimeout(() => setShareState(''), 2200);
   };
 
-  // Gate function: shows the confirm modal only when the user has been accepted.
+  const handleSubmitCancellationRequest = async () => {
+    if (applicationStatus !== 'accepted') {
+      handleCancelAttendance();
+      return;
+    }
+
+    const backendApplicationId = applicationBackendId;
+    if (!backendApplicationId) {
+      setShareState('Cancellation unavailable');
+      window.setTimeout(() => setShareState(''), 2200);
+      return;
+    }
+
+    const note = cancellationRequestNote.trim();
+    setCancellationRequestSubmitting(true);
+
+    try {
+      const result = await API.requestCancellation(backendApplicationId, cancellationRequestReason, note);
+      const nextStatus = String(result?.application?.cancellation_request_status || 'sent');
+      const nextReason = String(result?.application?.cancellation_reason_category || cancellationRequestReason || '');
+      const nextNote = String(result?.application?.cancellation_reason_note || note || '');
+      const nextRequestedAt = String(result?.application?.cancellation_requested_at || new Date().toISOString());
+      const nextPenalty = Number(result?.application?.cancellation_penalty_percent || 0);
+
+      setApplicationCancellationStatus(nextStatus);
+      setApplicationCancellationReason(nextReason);
+      setApplicationCancellationNote(nextNote);
+      setApplicationCancellationRequestedAt(nextRequestedAt);
+      setShowCancellationRequestModal(false);
+
+      if (typeof window !== 'undefined') {
+        try {
+          const storedApplications = readStoredEventApplications();
+          const nextStoredApplications = storedApplications.map((application: any) =>
+            String(application.event_id || '') === String(event.id) &&
+            String(application.user_id || '') === String(currentUserId || '') &&
+            String(application.backend_id || application.id || '') === String(backendApplicationId)
+              ? {
+                  ...application,
+                  cancellation_request_status: nextStatus,
+                  cancellation_reason_category: nextReason,
+                  cancellation_reason_note: nextNote,
+                  cancellation_requested_at: nextRequestedAt,
+                  cancellation_penalty_percent: nextPenalty,
+                }
+              : application
+          );
+          writeStoredEventApplications(nextStoredApplications);
+        } catch (storageError) {
+          console.error('Failed to persist cancellation request locally:', storageError);
+        }
+      }
+
+      appendEventActivity({
+        id: `activity-${Date.now()}`,
+        eventId: event.id,
+        title: 'Cancellation requested',
+        detail: `You requested a cancellation because "${reasonLabelFromKey(cancellationRequestReason)}"${note ? `: ${note}` : ''}.`,
+        type: 'cancellation',
+        createdAt: nextRequestedAt,
+        actorName: currentUserSnapshot?.name || 'Guest',
+      });
+
+      setShareState(nextPenalty > 0 ? `Request sent (-${nextPenalty}% score)` : 'Request sent');
+      window.setTimeout(() => setShareState(''), 2200);
+    } catch (error) {
+      console.error('Failed to send cancellation request:', error);
+      setShareState('Request failed');
+      window.setTimeout(() => setShareState(''), 2200);
+    } finally {
+      setCancellationRequestSubmitting(false);
+    }
+  };
+
+  function reasonLabelFromKey(reasonKey: string) {
+    return cancellationReasonOptions.find((option) => option.value === reasonKey)?.label || 'Other';
+  }
+
+  // Gate function: shows the request form only when the user has been accepted.
   // Pending applications cancel immediately with no modal and no penalty.
   const handleRequestCancel = () => {
     if (applicationStatus !== 'accepted') {
       handleCancelAttendance();
       return;
     }
-    setShowCancelConfirmModal(true);
+    setShowCancellationRequestModal(true);
   };
 
   const handleAddToCalendar = () => {
@@ -2085,12 +2231,12 @@ avatar: resolvedHostAvatar,
           </div>
         </div>
       </div>
-      {showCancelConfirmModal && (
+      {showCancellationRequestModal && (
         <div
           className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !cancelSubmitting) {
-              setShowCancelConfirmModal(false);
+            if (e.target === e.currentTarget && !cancellationRequestSubmitting) {
+              setShowCancellationRequestModal(false);
             }
           }}
         >
@@ -2101,11 +2247,11 @@ avatar: resolvedHostAvatar,
           >
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#F59E0B]/70">Confirm cancellation</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-[#F59E0B]/70">Apply to cancel</p>
                 <h3 className="text-lg font-bold text-white mt-1">{event.title}</h3>
               </div>
               <button
-                onClick={() => !cancelSubmitting && setShowCancelConfirmModal(false)}
+                onClick={() => !cancellationRequestSubmitting && setShowCancellationRequestModal(false)}
                 className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition"
               >
                 <X size={14} className="text-gray-400" />
@@ -2139,29 +2285,67 @@ avatar: resolvedHostAvatar,
               </div>
             )}
 
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowCancelConfirmModal(false)}
-                disabled={cancelSubmitting}
-                className="flex-1 rounded-2xl border border-white/10 bg-white/5 py-3 text-sm font-semibold text-white hover:bg-white/10 transition disabled:opacity-60"
-              >
-                Go back
-              </button>
-              <button
-                onClick={handleCancelAttendance}
-                disabled={cancelSubmitting}
-                className={`flex-1 rounded-2xl py-3 text-sm font-bold transition ${
-                  cancellationConsequence.isPenalized
-                    ? 'bg-red-500 text-white hover:bg-red-500/90'
-                    : 'bg-gradient-to-r from-[#F59E0B] to-[#FB923C] text-white hover:opacity-90'
-                } disabled:opacity-60`}
-              >
-                {cancelSubmitting
-                  ? 'Cancelling...'
-                  : cancellationConsequence.isPenalized
-                    ? `Cancel (-${cancellationConsequence.penaltyPercent}% score)`
-                    : 'Confirm cancellation'}
-              </button>
+            <div className="space-y-4">
+              <div>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
+                  Why are you cancelling?
+                </label>
+                <select
+                  value={cancellationRequestReason}
+                  onChange={(e) => setCancellationRequestReason(e.target.value)}
+                  className="w-full rounded-2xl border border-white/10 bg-[#0F0F13] px-4 py-3 text-sm text-white outline-none transition focus:border-[#F59E0B]/50"
+                >
+                  {cancellationReasonOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
+                  Tell the host more
+                </label>
+                <textarea
+                  value={cancellationRequestNote}
+                  onChange={(e) => setCancellationRequestNote(e.target.value)}
+                  placeholder="Explain what happened, what changed, or anything the host should know."
+                  className="min-h-28 w-full rounded-2xl border border-white/10 bg-[#0F0F13] px-4 py-3 text-sm text-white placeholder:text-gray-500 outline-none transition focus:border-[#F59E0B]/50"
+                />
+              </div>
+
+              <div className="rounded-2xl border border-[#F59E0B]/20 bg-[#F59E0B]/10 p-3 text-sm text-gray-200">
+                <p className="font-semibold text-[#FBBF24]">What the host sees</p>
+                <p className="mt-1 text-gray-300">
+                  Your reason and note will be sent to the host and mirrored in messages so they can see why you’re asking to cancel.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowCancellationRequestModal(false)}
+                  disabled={cancellationRequestSubmitting}
+                  className="flex-1 rounded-2xl border border-white/10 bg-white/5 py-3 text-sm font-semibold text-white hover:bg-white/10 transition disabled:opacity-60"
+                >
+                  Go back
+                </button>
+                <button
+                  onClick={handleSubmitCancellationRequest}
+                  disabled={cancellationRequestSubmitting}
+                  className={`flex-1 rounded-2xl py-3 text-sm font-bold transition ${
+                    cancellationConsequence.isPenalized
+                      ? 'bg-red-500 text-white hover:bg-red-500/90'
+                      : 'bg-gradient-to-r from-[#F59E0B] to-[#FB923C] text-white hover:opacity-90'
+                  } disabled:opacity-60`}
+                >
+                  {cancellationRequestSubmitting
+                    ? 'Sending...'
+                    : cancellationConsequence.isPenalized
+                      ? `Send request (-${cancellationConsequence.penaltyPercent}% score)`
+                      : 'Send request'}
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>
@@ -2586,7 +2770,7 @@ avatar: resolvedHostAvatar,
                 <Check size={18} /> You&apos;re in
               </button>
               <button onClick={handleRequestCancel} className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 font-semibold text-white transition hover:bg-white/10">
-                Withdraw
+                Apply to cancel
               </button>
               <button onClick={openHostChat} className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 font-semibold text-white transition hover:bg-white/10">
                 Message Host

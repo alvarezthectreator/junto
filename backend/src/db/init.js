@@ -92,6 +92,7 @@ export async function initializeDatabase() {
 function ensureProductionTables() {
   const addReferralColumns = [
     `ALTER TABLE users ADD COLUMN city VARCHAR(100);`,
+    `ALTER TABLE users ADD COLUMN country VARCHAR(100);`,
     `ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT false;`,
     `ALTER TABLE users ADD COLUMN phone_verified BOOLEAN DEFAULT false;`,
     `ALTER TABLE users ADD COLUMN verification_status VARCHAR(50) DEFAULT 'unverified';`,
@@ -400,6 +401,38 @@ function ensureProductionTables() {
 
   // Add followup_sent column to event_applications if it doesn't exist
   db.run('ALTER TABLE event_applications ADD COLUMN followup_sent BOOLEAN DEFAULT 0;', (err) => {
+    if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+      // Ignore errors if column already exists
+    }
+  });
+
+  // Add accepted and cancellation-request tracking to event_applications if missing
+  db.run('ALTER TABLE event_applications ADD COLUMN accepted_at TIMESTAMP;', (err) => {
+    if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+      // Ignore errors if column already exists
+    }
+  });
+  db.run("ALTER TABLE event_applications ADD COLUMN cancellation_request_status VARCHAR(50) DEFAULT 'none';", (err) => {
+    if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+      // Ignore errors if column already exists
+    }
+  });
+  db.run('ALTER TABLE event_applications ADD COLUMN cancellation_reason_category VARCHAR(100);', (err) => {
+    if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+      // Ignore errors if column already exists
+    }
+  });
+  db.run('ALTER TABLE event_applications ADD COLUMN cancellation_reason_note TEXT;', (err) => {
+    if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+      // Ignore errors if column already exists
+    }
+  });
+  db.run('ALTER TABLE event_applications ADD COLUMN cancellation_requested_at TIMESTAMP;', (err) => {
+    if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
+      // Ignore errors if column already exists
+    }
+  });
+  db.run('ALTER TABLE event_applications ADD COLUMN cancellation_penalty_percent NUMERIC DEFAULT 0;', (err) => {
     if (err && !err.message.includes('duplicate column') && !err.message.includes('already exists')) {
       // Ignore errors if column already exists
     }

@@ -122,7 +122,8 @@ export function OTPSignup({ onSuccess, onBack }: {
             signupData.password,
             signupData.dateOfBirth,
             undefined,
-            signupData.gender
+            signupData.gender,
+            signupData.country
           );
           setSuccess('✓ Account created! Logging you in...');
           sessionStorage.removeItem('pendingSignup');

@@ -75,6 +75,12 @@ CREATE TABLE IF NOT EXISTS event_applications (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   personal_note TEXT,
   status VARCHAR(50) DEFAULT 'pending', -- pending, accepted, declined, rejected
+  accepted_at TIMESTAMP,
+  cancellation_request_status VARCHAR(50) DEFAULT 'none',
+  cancellation_reason_category VARCHAR(100),
+  cancellation_reason_note TEXT,
+  cancellation_requested_at TIMESTAMP,
+  cancellation_penalty_percent NUMERIC DEFAULT 0,
   financial_agreement_signed BOOLEAN DEFAULT false,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

@@ -62,6 +62,7 @@ export interface UserProfile {
   avatar_url?: string | null;
   interests?: string[];
   city?: string;
+  country?: string;
   occupation?: string;
   gender?: string;
   location?: string;
@@ -870,10 +871,11 @@ export async function signup(
   password: string,
   dateOfBirth?: string,
   referralCode?: string,
-  gender?: string
+  gender?: string,
+  country?: string
 ): Promise<{ session_token: string; user: User }> {
   try {
-    const response = await apiCall('/auth/signup', 'POST', { username, fullName, password, dateOfBirth, referralCode, gender });
+    const response = await apiCall('/auth/signup', 'POST', { username, fullName, password, dateOfBirth, referralCode, gender, country });
     setStoredSessionToken(response.session_token);
     sessionStorage.setItem(SESSION_USER_ID_KEY, response.user.id);
     sessionStorage.setItem(SESSION_CURRENT_USER_KEY, JSON.stringify(response.user));
@@ -1280,6 +1282,17 @@ export async function updateApplicationStatus(
   status: 'accepted' | 'rejected'
 ): Promise<any> {
   return apiCall(`/applications/${applicationId}/status`, 'PUT', { status });
+}
+
+export async function requestCancellation(
+  applicationId: string,
+  reasonCategory: string,
+  reasonNote: string
+): Promise<any> {
+  return apiCall(`/applications/${applicationId}/cancellation-request`, 'POST', {
+    reason_category: reasonCategory,
+    reason_note: reasonNote,
+  });
 }
 
 export async function withdrawApplication(applicationId: string): Promise<void> {

@@ -5,6 +5,12 @@ import { Link } from 'react-router-dom';
 import { DottedSurface } from '../components/ui/dotted-surface';
 import * as API from '../services/api';
 
+const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+const countryDisplayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const COUNTRY_OPTIONS = COUNTRY_CODES
+  .map((code) => ({ code, name: countryDisplayNames.of(code) || code }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
 function calculateAgeFromDob(dob: string) {
   if (!dob) return null;
 
@@ -37,6 +43,7 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
   const [signupEmail, setSignupEmail] = useState('');
   const [signupDob, setSignupDob] = useState('');
   const [signupGender, setSignupGender] = useState('');
+  const [signupCountry, setSignupCountry] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
   const signupAge = calculateAgeFromDob(signupDob);
@@ -68,13 +75,18 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
     e.preventDefault();
     setError('');
 
-    if (!signupUsername || !signupEmail || !signupDob || !signupGender || !signupPassword) {
+    if (!signupUsername || !signupEmail || !signupDob || !signupGender || !signupCountry || !signupPassword) {
       setError('Please fill in all fields');
       return;
     }
 
     if (!signupGender.trim()) {
       setError('Please select your gender');
+      return;
+    }
+
+    if (!signupCountry) {
+      setError('Please select your country');
       return;
     }
 
@@ -117,7 +129,8 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
       email: signupEmail,
       password: signupPassword,
       dateOfBirth: signupDob,
-      gender: signupGender
+      gender: signupGender,
+      country: signupCountry
     }));
     
     // Navigate to OTP signup page
@@ -523,6 +536,43 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                       <option value="Man">Man</option>
                       <option value="Non-binary">Non-binary</option>
                       <option value="Prefer not to say">Prefer not to say</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Country (Signup only) */}
+                {authMode === 'signup' && (
+                  <div>
+                    <label style={{
+                      fontSize: 'clamp(10px, 2vw, 11px)',
+                      color: 'rgba(255,255,255,0.35)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.6px',
+                      marginBottom: '6px',
+                      display: 'block',
+                      fontWeight: '600'
+                    }}>
+                      Country
+                    </label>
+                    <select
+                      value={signupCountry}
+                      onChange={(e) => setSignupCountry(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: 'clamp(10px, 2vw, 12px) clamp(10px, 2vw, 14px)',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: 'rgba(255,255,255,0.02)',
+                        color: '#fff',
+                        fontSize: 'clamp(13px, 3vw, 14px)',
+                        outline: 'none',
+                        boxSizing: 'border-box'
+                      }}
+                    >
+                      <option value="">Select country</option>
+                      {COUNTRY_OPTIONS.map((country) => (
+                        <option key={country.code} value={country.name}>{country.name}</option>
+                      ))}
                     </select>
                   </div>
                 )}

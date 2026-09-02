@@ -39,6 +39,13 @@ function buildAuthUserPayload(userRow, profileRow = {}) {
   const profilePhotos = normalizeProfilePhotos(profileRow.profile_photos);
   const avatarImage = userRow.avatar_image || userRow.user_avatar_image || profileRow.avatar_image || profilePhotos[0] || null;
 
+  const parseBooleanField = (value) => {
+    if (value === true || value === 1 || value === '1' || value === 'true' || value === 'TRUE') {
+      return true;
+    }
+    return false;
+  };
+
   return {
     id: userRow.id,
     username: userRow.username,
@@ -46,16 +53,19 @@ function buildAuthUserPayload(userRow, profileRow = {}) {
     profile_id: userRow.profile_id,
     gender: userRow.gender || null,
     date_of_birth: userRow.date_of_birth || null,
+    country: userRow.country || null,
     occupation: userRow.occupation || null,
     avatar_image: avatarImage,
     avatar_url: avatarImage,
     profile_photos: profilePhotos,
-    email: userRow.email || null,
+    email: userRow.email || userRow.username || null,
     phone_number: userRow.phone_number || userRow.phone || null,
-    email_verified: Boolean(userRow.email_verified),
-    phone_verified: Boolean(userRow.phone_verified),
-    verification_status: userRow.verification_status || null,
-    fraud_verification_status: userRow.fraud_verification_status || null,
+    email_verified: parseBooleanField(userRow.email_verified || userRow.emailVerified || userRow.is_verified),
+    phone_verified: parseBooleanField(userRow.phone_verified || userRow.phoneVerified),
+    verification_status:
+      userRow.verification_status || userRow.verificationStatus || userRow.status || null,
+    fraud_verification_status:
+      userRow.fraud_verification_status || userRow.fraudStatus || null,
   };
 }
 
@@ -251,7 +261,7 @@ export async function login(req, res) {
 
 export async function signup(req, res) {
   try {
-    const { username, fullName, password, dateOfBirth, referralCode, gender } = req.body;
+    const { username, fullName, password, dateOfBirth, referralCode, gender, country } = req.body;
 
     if (!username || !fullName || !password) {
       return res.status(400).json({ error: 'Username, full name, and password required' });
@@ -278,8 +288,8 @@ export async function signup(req, res) {
     }
 
     await query(
-      `INSERT INTO users (id, username, full_name, display_name, profile_id, password_hash, referred_by_user_id, gender, occupation, date_of_birth, session_version, password_updated_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, datetime('now'), datetime('now'))`,
+      `INSERT INTO users (id, username, full_name, display_name, profile_id, password_hash, referred_by_user_id, gender, occupation, date_of_birth, country, session_version, password_updated_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP, datetime('now'), datetime('now'))`,
       [
         userId,
         username.toLowerCase(),
@@ -291,6 +301,7 @@ export async function signup(req, res) {
         gender || null,
         null,
         dateOfBirth || null,
+        country || null,
       ]
     );
 
@@ -309,20 +320,28 @@ export async function signup(req, res) {
       session_version: 0,
     }, req, 'signup');
 
-    res.json({
-      success: true,
-      user: {
+    const userPayload = buildAuthUserPayload(
+      {
         id: userId,
-        username: username,
+        username: username.toLowerCase(),
         display_name: fullName,
         profile_id: profileId,
-        referred_by_user_id: referredByUserId,
-        date_of_birth: dateOfBirth || null,
-        gender: gender || null,
-        occupation: null,
+        country: country || null,
+        email: username.toLowerCase(),
+        email_verified: false,
+        phone_verified: false,
+        verification_status: 'unverified',
+        fraud_verification_status: null,
+      },
+      {
         avatar_image: null,
         profile_photos: [],
-      },
+      }
+    );
+
+    res.json({
+      success: true,
+      user: userPayload,
       session_token: session.token,
       message: '✅ Account created successfully'
     });
