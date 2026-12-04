@@ -181,13 +181,13 @@ function formatRelativeTime(dateString?: string) {
 }
 
 function normalizeApplicationStatus(status?: string): 'interested' | 'accepted' | 'declined' {
-  if (status === 'accepted') return 'accepted';
+  if (status === 'accepted' || status === 'accepted_at') return 'accepted';
   if (status === 'declined' || status === 'rejected') return 'declined';
   return 'interested';
 }
 
 function normalizeHistoryStatus(status?: string): 'pending' | 'accepted' | 'declined' {
-  if (status === 'accepted') return 'accepted';
+  if (status === 'accepted' || status === 'accepted_at') return 'accepted';
   if (status === 'declined' || status === 'rejected') return 'declined';
   return 'pending';
 }
@@ -230,7 +230,7 @@ function mapApplicationToPerson(application: any): InterestedPerson {
     joinedAt: formatRelativeTime(rawJoinedAt),
     joinedAtRaw: rawJoinedAt,
     message: application.message || application.note || '',
-    status: normalizeApplicationStatus(application.status),
+    status: normalizeApplicationStatus(application.accepted_at ? 'accepted' : application.status),
     userId: application.user_id ? String(application.user_id) : undefined,
     profileId: application.profile_id ? String(application.profile_id) : undefined,
     bio: application.bio || '',
@@ -251,7 +251,7 @@ function mapApplicationToHistory(application: any): UserApplicationHistory {
     hostName: application.host_name || application.display_name || application.hostName || 'Host',
     city: application.location || application.location_city || application.city || 'Unknown location',
     note: application.message || application.note || '',
-    status: normalizeHistoryStatus(application.status),
+    status: normalizeHistoryStatus(application.accepted_at ? 'accepted' : application.status),
     submittedAt,
     updatedAt,
     source: application.source || 'api',
@@ -260,7 +260,7 @@ function mapApplicationToHistory(application: any): UserApplicationHistory {
 
 function mergeApplicationHistory(primary: UserApplicationHistory[], secondary: UserApplicationHistory[]) {
   const merged = new Map<string, UserApplicationHistory>();
-  [...primary, ...secondary].forEach((application) => {
+  [...secondary, ...primary].forEach((application) => {
     const key = application.eventId ? `${application.eventId}-${application.eventTitle}` : application.id;
     merged.set(String(key), application);
   });
@@ -1626,7 +1626,21 @@ export function MyRequests({ onNavigate, setActiveNav, onCloseSidebar }: MyReque
                         <div className="min-w-0">
                           <p className="text-lg font-semibold text-white truncate">{activity.title}</p>
                           <p className="mt-1 text-sm text-gray-400">
-                            {activity.actorName || 'Host'} · {new Date(activity.createdAt).toLocaleString()}
+                            {activity.actorUserId ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedUser?.({ id: activity.actorUserId, name: activity.actorName || 'Joiner' });
+                                  navigate('/profile');
+                                }}
+                                className="text-[#FBBF24] hover:text-[#F59E0B] transition-colors"
+                              >
+                                {activity.actorName || 'Joiner'}
+                              </button>
+                            ) : (
+                              <span>{activity.actorName || 'Host'}</span>
+                            )}
+                            {' · '}{new Date(activity.createdAt).toLocaleString()}
                           </p>
                         </div>
                         <span className="rounded-full border border-[#F59E0B]/20 bg-[#F59E0B]/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#FBBF24]">

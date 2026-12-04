@@ -66,7 +66,9 @@ export function EventCard({
   status = 'active',
   location = ''
 }: EventCardProps) {
-  const rawFirstName = (userName || '').trim().split(/\s+/)[0] || userName || 'Host';
+  const safeUserName = String(userName || '').trim();
+  const resolvedUserName = safeUserName && !safeUserName.includes('@') ? safeUserName : 'Host';
+  const rawFirstName = resolvedUserName.split(/\s+/)[0] || 'Host';
   const firstName = rawFirstName.charAt(0).toUpperCase() + rawFirstName.slice(1).toLowerCase();
   const topLine = (status !== 'expired' && firstName && actionText)
     ? `${firstName} is inviting you to ${actionText}`
@@ -92,8 +94,8 @@ export function EventCard({
     e.stopPropagation();
     const url = eventId ? `${window.location.origin}/event/${eventId}` : window.location.href;
     const shareData = {
-      title: `${userName} — ${actionText}`,
-      text: `${userName} is ${actionText} — join in!`,
+      title: `${resolvedUserName} — ${actionText}`,
+      text: `${resolvedUserName} is ${actionText} — join in!`,
       url,
     };
 

@@ -1,8 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Check, X, MessageSquare, Star } from 'lucide-react';
 import { EventApplication } from '../../types/hostDashboard';
 import { getAvatarImageFromProfilePhotos, getAvatarInitial, isAvatarImageSource, resolveMediaUrl } from '../../utils/avatar';
+import { useAppContext } from '../../context/AppContext';
 
 interface ApplicationCardProps {
   application: EventApplication;
@@ -27,6 +29,19 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({ application, isLightM
   const avatarImage = getAvatarImageFromProfilePhotos((application as any).profile_photos) || resolveMediaUrl(application.userAvatar);
   const avatarInitial = getAvatarInitial(application.userName);
 
+  const openFullProfile = () => {
+    setSelectedUser?.({
+      id: application.userId,
+      name: application.userName,
+      avatar_url: application.userAvatar,
+      avatarImage: application.userAvatar,
+      bio: (application as any).bio,
+      profile_photos: (application as any).profile_photos,
+      intro_video_url: (application as any).intro_video_url,
+    });
+    navigate('/profile');
+  };
+
   return (
     <motion.div
       variants={cardVariants}
@@ -35,7 +50,15 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({ application, isLightM
     >
       <div className="flex items-start justify-between gap-4">
         {/* User Info */}
-        <div className="flex items-center gap-3 flex-1">
+        <div
+          className="flex items-center gap-3 flex-1 cursor-pointer"
+          role="button"
+          tabIndex={0}
+          onClick={openFullProfile}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') openFullProfile();
+          }}
+        >
           <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#F59E0B] to-[#FB923C] text-sm font-semibold text-white">
             {isAvatarImageSource(avatarImage) ? (
               <img src={avatarImage} alt={application.userName} className="h-full w-full object-cover" />
@@ -109,6 +132,7 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({ application, isLightM
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
+            onClick={openFullProfile}
             className="flex-1 px-3 py-2 border border-blue-500 text-blue-500 rounded-lg text-sm font-semibold transition-colors hover:bg-blue-500/10"
           >
             View Profile

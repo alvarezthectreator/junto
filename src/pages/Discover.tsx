@@ -39,6 +39,16 @@ const savedEventsKey = 'junto-saved-events';
 const fallbackCoverImage = 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=800';
 const cityOptions = ['All cities', 'Lagos', 'Abuja', 'Port Harcourt', 'Ibadan', 'Accra', 'Nairobi'];
 
+function resolvePersonName(...values: Array<string | null | undefined>): string {
+  for (const value of values) {
+    const name = String(value || '').trim();
+    if (name && !name.includes('@') && !name.toLowerCase().startsWith('http')) {
+      return name;
+    }
+  }
+  return 'Host';
+}
+
 function parseEventDateTime(eventDate?: string, eventTime?: string) {
   if (!eventDate) return null;
 
@@ -129,10 +139,12 @@ function loadStoredCreatedEvents(): FeedEvent[] {
         const eventSignature = normalizeEventSignature(event);
         return !deletedSignatures.has(String(event.id)) && !deletedSignatures.has(eventSignature);
       })
-      .map((event: any, index: number) => ({
+      .map((event: any, index: number) => {
+        const userName = resolvePersonName(event.userName, event.display_name, event.full_name);
+        return {
       id: event.id || `local-${index}`,
-      userInitial: event.userInitial || (event.userName || 'U').charAt(0).toUpperCase(),
-      userName: event.userName || 'You',
+      userInitial: event.userInitial || userName.charAt(0).toUpperCase(),
+      userName,
       actionText: event.actionText || event.title || 'host a hangout',
       emoji: event.emoji || '🎉',
       description: event.description || '',
@@ -157,8 +169,9 @@ function loadStoredCreatedEvents(): FeedEvent[] {
       guest_fee: event.guest_fee || 0,
       created_at: event.created_at || new Date().toISOString(),
       status: event.status || 'active',
-      title: event.title || `${event.userName || 'You'}'s ${event.actionText || 'event'}`,
-    }));
+      title: event.title || `${userName}'s ${event.actionText || 'event'}`,
+        };
+      });
   } catch (error) {
     console.error('Failed to load locally created events:', error);
     return [];
@@ -166,7 +179,7 @@ function loadStoredCreatedEvents(): FeedEvent[] {
 }
 
 function toFeedEventFromApi(event: API.Event, index: number): FeedEvent {
-  const hostName = (event as any).display_name || 'Host';
+  const hostName = resolvePersonName((event as any).display_name, (event as any).full_name, event.profile_id);
   const actionText = event.title || 'host a hangout';
   return {
     id: event.id,
@@ -390,8 +403,13 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
         const feedEvent = toFeedEventFromApi(event, index);
         // If this is the current user's event, display as "You"
         if (event.host_id === currentUser?.id) {
-          feedEvent.userName = currentUser?.name || currentUser?.username || 'You';
-          feedEvent.userInitial = (currentUser?.name || currentUser?.username || 'Y').charAt(0).toUpperCase();
+          feedEvent.userName = resolvePersonName(
+            (currentUser as any)?.display_name,
+            (currentUser as any)?.full_name,
+            currentUser?.name,
+            currentUser?.username,
+          );
+          feedEvent.userInitial = feedEvent.userName.charAt(0).toUpperCase();
         }
         return feedEvent;
       })

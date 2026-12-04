@@ -26,7 +26,9 @@ export type EventActivity = {
   type: 'application' | 'status' | 'update' | 'review';
   createdAt: string;
   actorName?: string;
+  actorUserId?: string;
   targetName?: string;
+  targetUserId?: string;
 };
 
 export type TravelSearchRecord = {

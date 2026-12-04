@@ -84,6 +84,7 @@ export interface Event {
   id: string;
   host_id: string;
   display_name?: string;
+  full_name?: string;
   profile_id?: string;
   title: string;
   description?: string;

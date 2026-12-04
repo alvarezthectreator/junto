@@ -72,8 +72,8 @@ app.use((req, res, next) => {
 });
 
 // Middleware
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
 // Attach the shared database connection to every request so controllers can
 // read/write OTPs and other records without importing the singleton directly.

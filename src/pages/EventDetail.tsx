@@ -926,6 +926,7 @@ const handleJoin = () => {
       type: 'application',
       createdAt: new Date().toISOString(),
       actorName: currentUser?.name || 'Guest',
+      actorUserId: currentUser?.id,
     });
 
     try {

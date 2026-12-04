@@ -7,7 +7,7 @@ export async function getEvents(req, res) {
   try {
     const { city, tier, date, event_type, category, limit = 20, offset = 0 } = req.query;
 
-    let sql = `SELECT e.*, u.display_name, u.profile_id FROM events e
+    let sql = `SELECT e.*, u.display_name, u.full_name, u.profile_id FROM events e
                LEFT JOIN users u ON e.host_id = u.id
                WHERE e.status = 'active'`;
     const params = [];
@@ -58,7 +58,7 @@ export async function getEventById(req, res) {
     const { eventId } = req.params;
 
     const result = await query(
-      `SELECT e.*, u.display_name, u.profile_id, u.bio FROM events e
+      `SELECT e.*, u.display_name, u.full_name, u.profile_id, u.bio FROM events e
        LEFT JOIN users u ON e.host_id = u.id
        WHERE e.id = $1`,
       [eventId]

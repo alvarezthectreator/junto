@@ -3,6 +3,8 @@ import { useToast } from "../components/Toast";
 import { Sidebar } from "../components/Sidebar";
 import * as API from "../services/api";
 import { compressImageDataUrl } from "../utils/imageCompression";
+import { useAppContext } from "../context/AppContext";
+import { useNavigate } from "react-router-dom";
 
 function AnimatedNumber({ value, suffix = "" }: { value: number; suffix?: string }) {
   const [display, setDisplay] = useState(0);
@@ -61,6 +63,8 @@ function StatCard({ value, label, color, delay, suffix = "", isLightMode = false
 }
 
 function ApplicantCard({ applicant, index, onAccept, onReject, isLightMode = false }: { applicant: any; index: number; onAccept: (id: string) => void; onReject: (id: string) => void; isLightMode?: boolean }) {
+  const navigate = useNavigate();
+  const { setSelectedUser } = useAppContext();
   const [visible, setVisible] = useState(false);
   const [action, setAction] = useState<"accept" | "reject" | null>(null);
 
@@ -78,6 +82,19 @@ function ApplicantCard({ applicant, index, onAccept, onReject, isLightMode = fal
     setTimeout(() => onReject(applicant.id), 400);
   };
 
+  const openFullProfile = () => {
+    setSelectedUser?.({
+      id: applicant.userId || applicant.id,
+      name: applicant.name,
+      avatar_url: applicant.avatar,
+      avatarImage: applicant.avatar,
+      bio: applicant.bio,
+      profile_photos: applicant.profile_photos,
+      intro_video_url: applicant.intro_video_url,
+    });
+    navigate('/profile');
+  };
+
   return (
     <div style={{
       display: "flex",
@@ -91,7 +108,14 @@ function ApplicantCard({ applicant, index, onAccept, onReject, isLightMode = fal
       transform: visible ? "translateX(0)" : "translateX(-16px)",
       transition: "all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)",
     }}>
-      <div style={{
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={openFullProfile}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') openFullProfile();
+        }}
+        style={{
         width: 40,
         height: 40,
         background: "#F69D11",
@@ -103,6 +127,7 @@ function ApplicantCard({ applicant, index, onAccept, onReject, isLightMode = fal
         fontWeight: 800,
         color: "#000",
         flexShrink: 0,
+        cursor: 'pointer',
       }}>
         {applicant.name[0]}
       </div>
@@ -1265,10 +1290,19 @@ export const MyHost: React.FC<MyHostProps> = ({ isLightMode = false, openCreateM
       try {
         const storedUserRaw = sessionStorage.getItem('junto-current-user');
         const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+        const nameCandidates = [
+          storedUser?.name,
+          storedUser?.display_name,
+          storedUser?.full_name,
+          storedUser?.username,
+        ];
+        const resolvedName = nameCandidates
+          .map((value: unknown) => String(value || '').trim())
+          .find((value: string) => value && !value.includes('@')) || 'You';
         const localFeedEvent = {
           ...createdEvent,
-          userInitial: (storedUser?.name || storedUser?.username || 'Y').charAt(0).toUpperCase(),
-          userName: storedUser?.name || storedUser?.username || 'You',
+          userInitial: resolvedName.charAt(0).toUpperCase(),
+          userName: resolvedName,
         };
 
         const storedEventsRaw = localStorage.getItem('junto-created-events');
