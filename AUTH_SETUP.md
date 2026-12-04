@@ -39,6 +39,17 @@ Or create a new account with any email and password (minimum 6 characters).
 - Password minimum 6 characters
 - Creates account instantly
 
+### Google Sign-Up
+
+The registration form supports Google account sign-up. To enable it, create a **Web application** OAuth client ID in Google Cloud Console and add `http://localhost:5173` to its authorized JavaScript origins for local development. Use your production site's origin for deployment.
+
+Set the same client ID in both environments:
+
+- Frontend: `VITE_GOOGLE_CLIENT_ID` in the root environment (for example, `.env.local`)
+- Backend: `GOOGLE_CLIENT_ID` in `backend/.env`
+
+Restart the frontend and backend after setting these values. The client ID is public and is safe to include in frontend configuration. The backend verifies each Google credential against this client ID before creating or linking an account. New accounts still need a date of birth, gender, and country to complete registration.
+
 ### Sign In Process
 
 1. Enter demo credentials or any created account
@@ -97,9 +108,7 @@ const handleLogin = async (email: string, password: string) => {
 
 Update `Landing.tsx` login modal to include OTP step like the original Onboarding component.
 
-### To add social login:
-
-Add OAuth buttons (Google, Apple, etc) to the login modal in `Landing.tsx`.
+Google sign-up is implemented in `src/pages/Landing.tsx`; configure the client IDs above to enable it. Other social providers are not configured.
 
 ---
 
