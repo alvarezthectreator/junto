@@ -14,6 +14,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/:first/:rest*",
+      "destination": "/api/:first?__vercel_path_segments=:rest*"
+    },
+    {
       "source": "/:path((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }
