@@ -44,7 +44,7 @@ export function Sidebar({ activeNav, onLogout, handleLogout, onNavigate, setActi
 
   return (
     <motion.div 
-      className="fixed inset-x-0 bottom-0 z-[9999] border-t border-white/10 bg-gradient-to-t from-[#0F0F13]/99 to-[#0F0F13]/95 px-2 md:px-4 py-2 md:py-3 rounded-t-3xl shadow-[0_-12px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-gradient-to-t from-[#0F0F13]/99 to-[#0F0F13]/95 px-2 md:px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:py-3 md:pb-3 rounded-t-3xl shadow-[0_-12px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl"
       initial={{ y: 100, opacity: 0 }}
       animate={{ y: isVisible ? 0 : 100, opacity: isVisible ? 1 : 0 }}
       transition={{ type: 'spring', stiffness: 220, damping: 24 }}

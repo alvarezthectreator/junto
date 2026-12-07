@@ -101,6 +101,10 @@ function resolveWebSocketUrl() {
     }
   }
 
+  if (import.meta.env.PROD) {
+    return undefined;
+  }
+
   if (typeof window === "undefined") {
     return "ws://localhost:5000";
   }
@@ -116,6 +120,10 @@ function probeWebSocketHealth(timeoutMs = 1800): Promise<{ status: StatusTone; n
 
   return new Promise((resolve) => {
     const wsUrl = resolveWebSocketUrl();
+    if (!wsUrl) {
+      resolve({ status: "warning", note: "WebSocket service is not configured for Vercel Functions; clients use API polling." });
+      return;
+    }
     const socket = new WebSocket(wsUrl);
     let finished = false;
 

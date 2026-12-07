@@ -4,6 +4,9 @@ import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import { generateToken } from '../middleware/auth.js';
 import { verifyOTP } from '../../services/otpService.js';
+import { OAuth2Client } from 'google-auth-library';
+
+const googleOAuthClient = new OAuth2Client();
 
 function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
@@ -348,6 +351,136 @@ export async function signup(req, res) {
   } catch (error) {
     console.error('Signup error:', error);
     res.status(500).json({ error: error.message });
+  }
+}
+
+function calculateAge(dateOfBirth) {
+  const birthDate = new Date(`${dateOfBirth}T00:00:00`);
+  if (Number.isNaN(birthDate.getTime()) || birthDate > new Date()) return null;
+
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDelta = today.getMonth() - birthDate.getMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && today.getDate() < birthDate.getDate())) age -= 1;
+  return age;
+}
+
+function normalizeGoogleUsername(email) {
+  const localPart = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40);
+  return localPart || 'google-user';
+}
+
+export async function googleAuth(req, res) {
+  try {
+    const { credential, dateOfBirth, gender, country } = req.body;
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+
+    if (!clientId) {
+      return res.status(503).json({ error: 'Google sign-up is not configured' });
+    }
+    if (!credential) {
+      return res.status(400).json({ error: 'Google credential is required' });
+    }
+
+    let googleUser;
+    try {
+      const ticket = await googleOAuthClient.verifyIdToken({ idToken: credential, audience: clientId });
+      googleUser = ticket.getPayload();
+    } catch {
+      return res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
+    }
+
+    const googleSub = String(googleUser?.sub || '').trim();
+    const email = String(googleUser?.email || '').trim().toLowerCase();
+    if (!googleSub || !email || googleUser?.email_verified !== true) {
+      return res.status(401).json({ error: 'Use a Google account with a verified email address.' });
+    }
+
+    let existing = await query('SELECT * FROM users WHERE google_sub = ? LIMIT 1', [googleSub]);
+    if (!existing.rows.length) {
+      existing = await query(
+        'SELECT * FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1',
+        [email, email]
+      );
+    }
+
+    let userData;
+    let eventType = 'login';
+    if (existing.rows.length) {
+      userData = existing.rows[0];
+      if (userData.google_sub && String(userData.google_sub) !== googleSub) {
+        return res.status(409).json({ error: 'This email is already linked to another Google account.' });
+      }
+
+      await query(
+        `UPDATE users
+         SET google_sub = ?, email = ?, email_verified = true,
+             avatar_image = COALESCE(avatar_image, ?), updated_at = datetime('now')
+         WHERE id = ?`,
+        [googleSub, email, googleUser.picture || null, userData.id]
+      );
+      const refreshed = await query('SELECT * FROM users WHERE id = ?', [userData.id]);
+      userData = refreshed.rows[0];
+    } else {
+      if (!dateOfBirth || !gender || !country) {
+        return res.json({ success: true, requires_profile: true, email });
+      }
+
+      const age = calculateAge(dateOfBirth);
+      if (age === null) {
+        return res.status(400).json({ error: 'Date of birth, gender, and country are required to finish registration.' });
+      }
+      if (age < 18) {
+        return res.status(400).json({ error: 'You must be at least 18 years old to join Wantuu.' });
+      }
+
+      const fullName = String(googleUser.name || googleUser.given_name || email.split('@')[0]).trim().slice(0, 255);
+      const usernameBase = normalizeGoogleUsername(email);
+      let username = usernameBase;
+      let suffix = 1;
+      while ((await query('SELECT id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1', [username])).rows.length) {
+        username = `${usernameBase}-${suffix++}`;
+      }
+
+      const userId = uuidv4();
+      const profileId = `JNT-2024-${Date.now().toString().slice(-5)}`;
+      const passwordHash = hashPassword(crypto.randomBytes(32).toString('hex'));
+      await query(
+        `INSERT INTO users (
+           id, username, email, password_hash, google_sub, full_name, display_name,
+           profile_id, email_verified, phone_verified, verification_status,
+           gender, date_of_birth, country, session_version, avatar_image,
+           password_updated_at, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, true, false, 'verified', ?, ?, ?, 0, ?, CURRENT_TIMESTAMP, datetime('now'), datetime('now'))`,
+        [userId, username, email, passwordHash, googleSub, fullName, googleUser.given_name || fullName.split(' ')[0], profileId, gender, dateOfBirth, country, googleUser.picture || null]
+      );
+      await query(
+        `INSERT INTO user_profiles (id, user_id, avatar_image, last_active, created_at, updated_at)
+         VALUES (?, ?, ?, datetime('now'), datetime('now'), datetime('now'))`,
+        [uuidv4(), userId, googleUser.picture || null]
+      );
+      const created = await query('SELECT * FROM users WHERE id = ?', [userId]);
+      userData = created.rows[0];
+      eventType = 'signup';
+    }
+
+    const profileResult = await query(
+      `SELECT u.avatar_image AS user_avatar_image, up.avatar_image, up.profile_photos
+       FROM users u
+       LEFT JOIN user_profiles up ON u.id = up.user_id
+       WHERE u.id = ?`,
+      [userData.id]
+    );
+    const session = await createAuthSession(userData, req, eventType);
+    return res.json({
+      success: true,
+      user: buildAuthUserPayload(userData, profileResult.rows[0] || {}),
+      session_token: session.token,
+      message: eventType === 'signup' ? 'Account created successfully' : 'Signed in with Google',
+    });
+  } catch (error) {
+    console.error('Google authentication error:', error);
+    return res.status(500).json({ error: 'Google sign-in failed. Please try again.' });
   }
 }
 

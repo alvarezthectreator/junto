@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name VARCHAR(255),
   email VARCHAR(255),
   email_verified BOOLEAN DEFAULT false,
+  google_sub VARCHAR(255),
   phone_verified BOOLEAN DEFAULT false,
   verification_status VARCHAR(50) DEFAULT 'unverified',
   gender VARCHAR(50),

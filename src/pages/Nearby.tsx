@@ -722,7 +722,6 @@ export function Nearby({
   const [people, setPeople] = useState<NearbyPerson[]>(normalizeFallbackPeople());
   const [activeIdx, setActiveIdx] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [showBottomNav, setShowBottomNav] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<FeedToast | null>(null);
@@ -748,7 +747,6 @@ export function Nearby({
   const feedRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
   const toastTimerRef = useRef<number | null>(null);
-  const bottomNavHideTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((message: string, tone: FeedToast['tone'] = 'info') => {
     if (toastTimerRef.current) {
@@ -972,42 +970,6 @@ useEffect(() => {
     body.style.overflow = 'hidden';
     return () => {
       body.style.overflow = previous;
-    };
-  }, []);
-
-  useEffect(() => {
-    const container = feedRef.current;
-    if (!container) {
-      return;
-    }
-
-    const clearBottomNavTimer = () => {
-      if (bottomNavHideTimerRef.current) {
-        window.clearTimeout(bottomNavHideTimerRef.current);
-        bottomNavHideTimerRef.current = null;
-      }
-    };
-
-    const handleScroll = () => {
-      const shouldShow = container.scrollTop > 80;
-      setShowBottomNav(shouldShow);
-
-      if (!shouldShow) {
-        clearBottomNavTimer();
-        return;
-      }
-
-      clearBottomNavTimer();
-      bottomNavHideTimerRef.current = window.setTimeout(() => {
-        setShowBottomNav(false);
-      }, 3000);
-    };
-
-    handleScroll();
-    container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      clearBottomNavTimer();
-      container.removeEventListener('scroll', handleScroll);
     };
   }, []);
 
@@ -1344,7 +1306,7 @@ useEffect(() => {
         </div>
       )}
 
-      <Sidebar activeNav="Nearby" onNavigate={onNavigate} setActiveNav={setActiveNav} isVisible={showBottomNav} />
+      <Sidebar activeNav="Nearby" onNavigate={onNavigate} setActiveNav={setActiveNav} />
 
       <MediaViewer
         open={viewer.open}

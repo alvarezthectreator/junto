@@ -88,19 +88,41 @@ export async function uploadMedia(req, res) {
       return res.status(400).json({ error: 'data_url is required' });
     }
 
-    await ensureUploadStorage();
-
     const parsed = parseDataUrl(data_url);
     if (!parsed) {
       return res.status(400).json({ error: 'Invalid data_url payload' });
     }
 
-    const safeFolder = String(folder || 'media').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'media';
-    const targetDir = join(uploadsRoot, safeFolder);
-    await fs.mkdir(targetDir, { recursive: true });
+    const maxUploadBytes = 3 * 1024 * 1024;
+    if (process.env.VERCEL && parsed.buffer.length > maxUploadBytes) {
+      return res.status(413).json({ error: 'Media uploads must be 3 MB or smaller on Vercel.' });
+    }
 
+    const safeFolder = String(folder || 'media').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'media';
     const extension = extname(file_name || '') || inferExtension(mime_type || parsed.mimeType);
     const fileId = `${Date.now()}-${uuidv4()}${extension}`;
+
+    if (process.env.VERCEL) {
+      const { put } = await import('@vercel/blob');
+      const blob = await put(`${safeFolder}/${fileId}`, parsed.buffer, {
+        access: 'public',
+        addRandomSuffix: false,
+        contentType: parsed.mimeType,
+      });
+
+      return res.status(201).json({
+        success: true,
+        url: blob.url,
+        public_path: blob.url,
+        file_name: file_name || fileId,
+        mime_type: parsed.mimeType,
+        size: parsed.buffer.length,
+      });
+    }
+
+    await ensureUploadStorage();
+    const targetDir = join(uploadsRoot, safeFolder);
+    await fs.mkdir(targetDir, { recursive: true });
     const filePath = join(targetDir, fileId);
 
     await fs.writeFile(filePath, parsed.buffer);

@@ -131,19 +131,31 @@ export function useWebRTC({
       // Send ICE candidates to the peer via your signalling layer
       pc.onicecandidate = (event) => {
         if (event.candidate) {
-          void sendSignal({
-            type: 'ice-candidate',
-            payload: event.candidate.toJSON(),
-            from: localUserId,
-            to: remoteUserId,
-          });
+          void Promise.resolve()
+            .then(() => sendSignal({
+              type: 'ice-candidate',
+              payload: event.candidate!.toJSON(),
+              from: localUserId,
+              to: remoteUserId,
+            }))
+            .catch((err: any) => {
+              setError(`Call signaling failed: ${err?.message ?? String(err)}`);
+              setCallState('error');
+              cleanup();
+            });
         }
       };
 
       pc.onconnectionstatechange = () => {
         const state = pc.connectionState;
         if (state === 'connected') setCallState('connected');
-        if (state === 'disconnected' || state === 'failed' || state === 'closed') {
+        if (state === 'failed') {
+          setError('Call connection failed. Check your internet connection and try again.');
+          setCallState('error');
+          cleanup();
+          return;
+        }
+        if (state === 'disconnected') {
           setCallState('ended');
           cleanup();
         }
@@ -177,8 +189,10 @@ export function useWebRTC({
         to: remoteUserId,
         mode,
       });
-    } catch {
-      // error already set inside getMedia
+    } catch (err: any) {
+      setError(`Could not start call: ${err?.message ?? String(err)}`);
+      setCallState('error');
+      cleanup();
     }
   }, [callState, getMedia, createPeerConnection, mode, sendSignal, localUserId, remoteUserId]);
 

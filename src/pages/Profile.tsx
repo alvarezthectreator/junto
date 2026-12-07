@@ -125,7 +125,7 @@ import React, { useState, useEffect, useRef } from 'react';
   const ALLOWED_PROFILE_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
   const ALLOWED_PROFILE_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
   const MAX_PROFILE_IMAGE_BYTES = 8 * 1024 * 1024;
-  const MAX_PROFILE_VIDEO_BYTES = 60 * 1024 * 1024;
+  const MAX_PROFILE_VIDEO_BYTES = 3 * 1024 * 1024;
   const MIN_NAME_LENGTH = 2;
   const MIN_BIO_LENGTH = 40;
   const MAX_BIO_LENGTH = 280;
@@ -675,6 +675,7 @@ import React, { useState, useEffect, useRef } from 'react';
     const [identityStatusLoading, setIdentityStatusLoading] = useState(false);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [profileValidationError, setProfileValidationError] = useState('');
+    const [mediaUploadError, setMediaUploadError] = useState('');
     const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
     const [serverReliabilityScore, setServerReliabilityScore] = useState<number | null>(null);
     const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
@@ -1437,11 +1438,13 @@ import React, { useState, useEffect, useRef } from 'react';
         return;
       }
 
+      setMediaUploadError('');
       setPhotoUploadTarget(target);
       fileInputRef.current?.click();
     };
 
     const beginVideoUpload = () => {
+      setMediaUploadError('');
       videoInputRef.current?.click();
     };
 
@@ -1488,7 +1491,7 @@ import React, { useState, useEffect, useRef } from 'react';
       }
 
       if (file.size > MAX_PROFILE_VIDEO_BYTES) {
-        setProfileValidationError('Videos must be 60MB or smaller.');
+        setProfileValidationError('Videos must be 3 MB or smaller for reliable uploads.');
         return;
       }
 
@@ -1507,20 +1510,19 @@ import React, { useState, useEffect, useRef } from 'react';
       }
 
       setPendingVideoProcessing(true);
+      setMediaUploadError('');
       try {
         const uploadFile = pendingVideoDuration > 5 ? await trimVideoFile(pendingVideoFile, pendingVideoStart) : pendingVideoFile;
-        const dataUrl = await blobToDataUrl(uploadFile instanceof File ? uploadFile : uploadFile);
-        let storedUrl = dataUrl;
-        try {
-          const uploaded = await API.uploadMedia(dataUrl, {
-            fileName: `profile-video-${Date.now()}.${uploadFile instanceof File ? (pendingVideoFile.type.includes('webm') ? 'webm' : pendingVideoFile.type.includes('quicktime') ? 'mov' : 'mp4') : 'webm'}`,
-            mimeType: uploadFile instanceof File ? pendingVideoFile.type : 'video/webm',
-            folder: 'profiles',
-          });
-          storedUrl = uploaded.url;
-        } catch (uploadError) {
-          console.warn('Falling back to local video data for profile video:', uploadError);
+        if (uploadFile.size > MAX_PROFILE_VIDEO_BYTES) {
+          throw new Error('The trimmed video is larger than 3 MB. Choose a smaller video and try again.');
         }
+        const dataUrl = await blobToDataUrl(uploadFile instanceof File ? uploadFile : uploadFile);
+        const uploaded = await API.uploadMedia(dataUrl, {
+          fileName: `profile-video-${Date.now()}.${uploadFile instanceof File ? (pendingVideoFile.type.includes('webm') ? 'webm' : pendingVideoFile.type.includes('quicktime') ? 'mov' : 'mp4') : 'webm'}`,
+          mimeType: uploadFile instanceof File ? pendingVideoFile.type : 'video/webm',
+          folder: 'profiles',
+        });
+        const storedUrl = uploaded.url;
 
         const nextPhotos = normalizeGalleryPhotos(profile.photos);
         setProfile((current) => ({
@@ -1534,8 +1536,6 @@ import React, { useState, useEffect, useRef } from 'react';
           }),
         }));
         setProfileValidationError('');
-        setShowMessage('Intro video updated!');
-        setTimeout(() => setShowMessage(''), 2000);
 
         const persistedMedia = getProfilePhotoPayload(profile.avatarImage, nextPhotos);
         try {
@@ -1553,15 +1553,25 @@ import React, { useState, useEffect, useRef } from 'react';
         }
 
         const resolvedUserId = currentUser?.id || API.getUserId();
+        let persistedToServer = false;
         if (resolvedUserId) {
           try {
             await API.updateUserProfile(resolvedUserId, {
               profile_photos: persistedMedia,
               intro_video_url: storedUrl,
             });
+            persistedToServer = true;
           } catch (error) {
             console.error('[handleVideoUpload] Failed to persist intro video on the backend:', error);
+            setMediaUploadError('Could not save this video to your profile. The server may be unavailable; try again later.');
           }
+        } else {
+          setMediaUploadError('Sign in again before saving profile media.');
+        }
+
+        if (persistedToServer) {
+          setShowMessage('Intro video updated!');
+          setTimeout(() => setShowMessage(''), 2000);
         }
 
         resetPendingVideo();
@@ -1589,6 +1599,7 @@ import React, { useState, useEffect, useRef } from 'react';
       }
 
       setPhotoEditorBusy(true);
+      setMediaUploadError('');
       try {
         const edited = await editPhotoDataUrl(photoEditorSource, {
           aspectRatio: getAspectRatioValue(photoEditorAspect),
@@ -1675,21 +1686,28 @@ import React, { useState, useEffect, useRef } from 'react';
           console.error('Failed to persist photo edit locally:', storageError);
         }
 
+        let persistedToServer = false;
         if (resolvedUserId) {
           try {
             await API.updateUserProfile(resolvedUserId, {
               avatar_image: photoUploadTarget === 'avatar' ? (persistedMedia[0] || null) : undefined,
               profile_photos: persistedMedia,
             });
+            persistedToServer = true;
           } catch (error) {
             console.error('[handleApplyPhotoEdit] Failed to persist photo edit on the backend:', error);
+            setMediaUploadError('Could not save this photo to your profile. The server may be unavailable; try again later.');
           }
+        } else {
+          setMediaUploadError('Sign in again before saving profile media.');
         }
 
         setPhotoEditorOpen(false);
         resetPhotoEditor();
-        setShowMessage('Photo updated!');
-        setTimeout(() => setShowMessage(''), 2000);
+        if (persistedToServer) {
+          setShowMessage('Photo updated!');
+          setTimeout(() => setShowMessage(''), 2000);
+        }
       } catch (error) {
         console.error('Failed to edit photo:', error);
         setProfileValidationError('Could not process that photo. Please try another image.');
@@ -1878,8 +1896,7 @@ import React, { useState, useEffect, useRef } from 'react';
               });
               storedMediaUrls.push(uploaded.url);
             } catch (uploadError) {
-              console.warn('Failed to upload profile media, keeping existing data URL:', uploadError);
-              storedMediaUrls.push(media);
+              throw new Error(uploadError instanceof Error ? uploadError.message : 'Failed to upload profile media.');
             }
           }
 
@@ -3072,6 +3089,14 @@ import React, { useState, useEffect, useRef } from 'react';
 
               {/* Media Gallery */}
               <WidgetCard title="Media Gallery" subtitle="Visual presentation of your lifestyle profile" icon={<Camera size={18} />} isLightMode={isLightMode}>
+                {mediaUploadError && (
+                  <p
+                    role="alert"
+                    className={`mb-4 rounded-xl border px-4 py-3 text-sm ${isLightMode ? 'border-red-300 bg-red-50 text-red-700' : 'border-red-500/20 bg-red-500/10 text-red-300'}`}
+                  >
+                    {mediaUploadError}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                   {Array.from({ length: 4 }, (_, idx) => {
                     const isVideoSlot = idx === 3;
@@ -3085,7 +3110,8 @@ import React, { useState, useEffect, useRef } from 'react';
                         whileHover={{ scale: isEditing ? 1.02 : 1 }}
                         whileTap={{ scale: isEditing ? 0.98 : 1 }}
                         onClick={() => {
-                          if (isEditing) {
+                          const canUpload = isOwnProfile && (isEditing || (isVideoSlot ? !hasVideo : !hasPhoto));
+                          if (canUpload) {
                             if (isVideoSlot) {
                               beginVideoUpload();
                             } else {
@@ -3107,7 +3133,7 @@ import React, { useState, useEffect, useRef } from 'react';
                         }}
                         className={`group relative aspect-square overflow-hidden rounded-2xl border transition-all ${
                           isLightMode ? 'border-amber-900/10' : 'border-white/[0.08]'
-                        } ${isEditing ? 'cursor-pointer' : 'cursor-default'}`}
+                        } ${isOwnProfile || hasPhoto || hasVideo ? 'cursor-pointer' : 'cursor-default'}`}
                         type="button"
                       >
                         {isVideoSlot ? (
@@ -3140,7 +3166,7 @@ import React, { useState, useEffect, useRef } from 'react';
                                 : 'border-white/[0.15] bg-white/[0.01] text-gray-400 hover:bg-white/[0.03]'
                             }`}>
                               <Video size={20} className="mb-1 text-yellow-500" />
-                              <span>{isEditing ? 'Add video' : 'Video required'}</span>
+                              <span>{isOwnProfile ? 'Add video' : 'Video required'}</span>
                             </div>
                           )
                         ) : hasPhoto ? (
@@ -3165,7 +3191,7 @@ import React, { useState, useEffect, useRef } from 'react';
                               : 'border-white/[0.15] bg-white/[0.01] text-gray-400 hover:bg-white/[0.03]'
                           }`}>
                             <Plus size={20} className="mb-1 text-yellow-500" />
-                            <span>{isEditing ? 'Add photo' : 'Empty slot'}</span>
+                            <span>{isOwnProfile ? 'Add photo' : 'Empty slot'}</span>
                           </div>
                         )}
                       </motion.button>

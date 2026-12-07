@@ -18,7 +18,7 @@ export const initializeReminderScheduler = (db) => {
   // Run every 5 minutes to check for events needing reminders
   schedulerInstance = cron.schedule('*/5 * * * *', async () => {
     try {
-      await checkAndSendEventReminders(db);
+      await processEventReminders(db);
     } catch (error) {
       console.error('Error in reminder scheduler:', error);
     }
@@ -30,7 +30,7 @@ export const initializeReminderScheduler = (db) => {
 /**
  * Check for events that need reminders and send them
  */
-const checkAndSendEventReminders = async (db) => {
+export const processEventReminders = async (db) => {
   return new Promise((resolve, reject) => {
     const now = new Date();
 
@@ -81,17 +81,19 @@ const checkAndSendEventReminders = async (db) => {
       const reminderPromises = rows.map(row => {
         return new Promise((resolveReminder) => {
           // Check if reminders are enabled (default true if no preferences)
-          const remindersEnabled = row.reminders_enabled !== 0;
+          // SQLite returns 0/1 while PostgreSQL returns booleans.
+          const remindersEnabled = ![false, 0, '0'].includes(row.reminders_enabled);
           if (!remindersEnabled) {
             resolveReminder();
             return;
           }
 
           // Format event date/time for display
-          const eventDateTime = `${row.date} at ${row.time}`;
+          const eventDateTime = `${row.event_date} at ${row.event_time}`;
 
           const title = `Reminder: ${row.title}`;
-          const body = `Event starts ${eventDateTime} at ${row.location}`;
+          const location = row.location_address || row.location_city || 'the event location';
+          const body = `Event starts ${eventDateTime} at ${location}`;
 
           createNotification({
             userId: row.user_id,

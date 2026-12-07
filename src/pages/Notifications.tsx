@@ -44,6 +44,10 @@ function resolveNotificationsWebSocketUrl() {
     }
   }
 
+  if (import.meta.env.PROD) {
+    return undefined;
+  }
+
   if (typeof window === 'undefined') {
     return 'ws://localhost:5000';
   }
@@ -314,20 +318,47 @@ export function Notifications({
 
     const wsUrl = resolveNotificationsWebSocketUrl();
     let ws: WebSocket | null = null;
-    try {
-      ws = new WebSocket(wsUrl);
-      ws.onopen = () => setLiveConnected(true);
-      ws.onmessage = () => {
-        void syncNotifications();
-      };
-      ws.onclose = () => setLiveConnected(false);
-      ws.onerror = () => setLiveConnected(false);
-    } catch {
-      setLiveConnected(false);
-    }
+    let reconnectTimer: number | null = null;
+    let reconnectDelay = 1000;
+    let shouldReconnect = true;
+
+    const connectWebSocket = () => {
+      if (!wsUrl || !shouldReconnect) return;
+
+      try {
+        ws = new WebSocket(wsUrl);
+        ws.onopen = () => {
+          reconnectDelay = 1000;
+          setLiveConnected(true);
+        };
+        ws.onmessage = () => {
+          void syncNotifications();
+        };
+        ws.onclose = () => {
+          setLiveConnected(false);
+          if (!shouldReconnect) return;
+          reconnectTimer = window.setTimeout(connectWebSocket, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        };
+        ws.onerror = () => {
+          setLiveConnected(false);
+          ws?.close();
+        };
+      } catch {
+        setLiveConnected(false);
+        if (shouldReconnect) {
+          reconnectTimer = window.setTimeout(connectWebSocket, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        }
+      }
+    };
+
+    connectWebSocket();
 
     return () => {
       active = false;
+      shouldReconnect = false;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       window.clearInterval(timer);
       window.removeEventListener(localActivityEventName(), refreshLocalNotifications as EventListener);
       ws?.close();

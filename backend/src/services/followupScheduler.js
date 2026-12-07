@@ -20,7 +20,7 @@ export const initializeFollowupScheduler = (db) => {
   // Run every 10 minutes to check for events that ended and need follow-ups
   schedulerInstance = cron.schedule('*/10 * * * *', async () => {
     try {
-      await checkAndSendFollowups(db);
+      await processEventFollowups(db);
     } catch (error) {
       console.error('Error in follow-up scheduler:', error);
     }
@@ -33,7 +33,7 @@ export const initializeFollowupScheduler = (db) => {
  * Check for events that have ended and send follow-up messages
  * Triggers 1-2 hours after event ends
  */
-const checkAndSendFollowups = async (db) => {
+export const processEventFollowups = async (db) => {
   return new Promise((resolve, reject) => {
     const now = new Date();
 

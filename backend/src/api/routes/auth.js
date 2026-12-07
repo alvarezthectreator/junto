@@ -2,6 +2,7 @@ import express from 'express';
 import {
   login,
   signup,
+  googleAuth,
   verifySession,
   changePassword,
   getUserSessions,
@@ -21,6 +22,7 @@ router.post('/login', login);
 
 // Signup with username/password
 router.post('/signup', signup);
+router.post('/google', googleAuth);
 
 // Verify session
 router.get('/verify', authenticateToken, verifySession);

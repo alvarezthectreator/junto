@@ -274,14 +274,12 @@ const result = await query(`SELECT * FROM users WHERE id = '${userId}'`);
 - Database: localhost PostgreSQL
 
 ### Phase 2: Staging (Cloud)
-- Frontend: Vercel/Netlify
-- Backend: Render/Railway
-- Database: Railway PostgreSQL
+- Frontend and API: Vercel
+- Database: Vercel Marketplace PostgreSQL
 
 ### Phase 3: Production
-- Frontend: Custom domain (junto.app)
-- Backend: API domain (api.junto.app)
-- Database: AWS RDS with backups
+- Frontend and API: Custom domain on Vercel
+- Database: Vercel Marketplace PostgreSQL with backups
 - Add CDN, SSL, monitoring
 
 ---

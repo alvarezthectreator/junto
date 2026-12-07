@@ -45,14 +45,16 @@ function deriveWebSocketUrl(apiBaseUrl: string): string | undefined {
   try {
     const resolved = new URL(apiBaseUrl, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
     const protocol = resolved.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${resolved.host}`;
+    const apiPath = resolved.pathname.replace(/\/+$/, '');
+    const socketPath = import.meta.env.PROD ? `${apiPath}/ws` : '';
+    return `${protocol}//${resolved.host}${socketPath}`;
   } catch {
     return undefined;
   }
 }
 
 const defaultApiBaseUrl = import.meta.env.PROD
-  ? 'https://backend-production-981c.up.railway.app/api'
+  ? '/api'
   : 'http://localhost:5000/api';
 const apiBaseUrl = normalizeUrl(readEnv('VITE_API_BASE_URL'), defaultApiBaseUrl);
 
@@ -61,6 +63,7 @@ export const appConfig = {
   appDescription:
     readEnv('VITE_APP_DESCRIPTION') || 'Wantuu helps people discover events, nearby people, messages, and travel plans in one place.',
   apiBaseUrl,
+  googleClientId: readEnv('VITE_GOOGLE_CLIENT_ID') || '',
   adminSetupKey: readEnv('VITE_ADMIN_SETUP_KEY') || '',
   wsUrl: readEnv('VITE_WS_URL') || deriveWebSocketUrl(apiBaseUrl),
   releaseVersion: readEnv('VITE_RELEASE_VERSION') || readEnv('VITE_APP_VERSION') || 'development',

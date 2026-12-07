@@ -1,1 +1,4 @@
-backend
+.env*
+backend/.env*
+backend/junto.db
+backend/uploads/**

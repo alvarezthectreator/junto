@@ -50,6 +50,11 @@ export class DiscoverSocket {
 
   private connect() {
     try {
+      if (import.meta.env.PROD && !appConfig.wsUrl) {
+        this.callbacks.onConnectionClose?.();
+        return;
+      }
+
       const wsUrl = resolveWebSocketUrl();
 
       console.log(`🔌 Connecting to WebSocket: ${wsUrl}`);
@@ -67,11 +72,11 @@ export class DiscoverSocket {
           console.log('📨 Received:', data);
 
           if (data.type === 'event_updated') {
-            this.callbacks.onEventUpdated?.(data.eventId);
+            this.callbacks.onEventUpdated?.(data.payload?.eventId ?? data.eventId);
           } else if (data.type === 'event_created') {
-            this.callbacks.onEventCreated?.(data.eventId);
+            this.callbacks.onEventCreated?.(data.payload?.eventId ?? data.eventId);
           } else if (data.type === 'event_deleted') {
-            this.callbacks.onEventDeleted?.(data.eventId);
+            this.callbacks.onEventDeleted?.(data.payload?.eventId ?? data.eventId);
           }
         } catch (error) {
           console.error('Failed to parse WebSocket message:', error);

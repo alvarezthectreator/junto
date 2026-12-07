@@ -6,6 +6,7 @@ import { mkdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { initializeDatabase } from './db/init.js';
+import { ensureDatabaseInitialized } from './db/ensureInitialized.js';
 import { seedDatabase } from './db/seed.js';
 import { initWebSocket } from './websocket.js';
 import { startExpiryCleanupScheduler } from './utils/expiryCleanup.js';
@@ -55,7 +56,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const uploadsDir = join(__dirname, '..', getUploadStorageDir());
 
-mkdirSync(uploadsDir, { recursive: true });
+if (!process.env.VERCEL) {
+  mkdirSync(uploadsDir, { recursive: true });
+}
 
 // CORS Middleware - MUST be first
 app.use((req, res, next) => {
@@ -72,12 +75,22 @@ app.use((req, res, next) => {
 });
 
 // Middleware
-app.use(express.json({ limit: '100mb' }));
-app.use(express.urlencoded({ extended: true, limit: '100mb' }));
+const requestBodyLimit = process.env.VERCEL ? '4.4mb' : '100mb';
+app.use(express.json({ limit: requestBodyLimit }));
+app.use(express.urlencoded({ extended: true, limit: requestBodyLimit }));
 
-// Attach the shared database connection to every request so controllers can
-// read/write OTPs and other records without importing the singleton directly.
-app.use((req, res, next) => {
+// Attach the shared database connection and initialize Postgres once per warm function instance.
+app.use(async (req, res, next) => {
+  if (process.env.VERCEL) {
+    try {
+      await ensureDatabaseInitialized();
+      global.db = db;
+    } catch (error) {
+      next(error);
+      return;
+    }
+  }
+
   req.db = db;
   next();
 });
@@ -112,7 +125,9 @@ app.use('/api/celebrities', celebrityRoutes);
 app.use('/api/venues', venueRoutes);
 app.use('/api/admin', adminDashboardRoutes);
 app.use('/api/uploads', uploadsRoutes);
-app.use('/uploads', express.static(uploadsDir));
+if (!process.env.VERCEL) {
+  app.use('/uploads', express.static(uploadsDir));
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -142,7 +157,7 @@ async function startServer() {
       const emailStatus = await testEmailConnection();
       if (!emailStatus.success) {
         console.warn('⚠️  OTP email delivery is not ready:', emailStatus.error);
-        console.warn('   Set ZEPTOMAIL_HOST, ZEPTOMAIL_SEND_MAIL_TOKEN, and ZEPTOMAIL_FROM on Railway.');
+        console.warn('   Set ZEPTOMAIL_HOST, ZEPTOMAIL_SEND_MAIL_TOKEN, and ZEPTOMAIL_FROM in the backend environment.');
       }
     } else {
       console.warn('⚠️  OTP email transport is disabled until ZeptoMail API env vars are configured.');
@@ -200,4 +215,8 @@ async function startServer() {
   }
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

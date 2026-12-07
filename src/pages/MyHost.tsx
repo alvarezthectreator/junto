@@ -479,7 +479,7 @@ function CreateEventModal({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        zIndex: 100,
+        zIndex: 10000,
         backdropFilter: "blur(4px)",
       }}
     >
@@ -490,7 +490,7 @@ function CreateEventModal({
           borderRadius: 20,
           width: "90%",
           maxWidth: 500,
-          maxHeight: "90vh",
+          maxHeight: "calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))",
           overflow: "auto",
           padding: 28,
         }}

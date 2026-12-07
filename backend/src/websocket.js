@@ -3,8 +3,8 @@ import { WebSocketServer, WebSocket } from 'ws';
 let wss = null;
 const clients = new Set();
 
-export function initWebSocket(server) {
-  wss = new WebSocketServer({ server });
+export function initWebSocket(server, { path } = {}) {
+  wss = new WebSocketServer({ server, ...(path ? { path } : {}) });
 
   wss.on('connection', (ws) => {
     console.log('🟢 Client connected. Total:', clients.size + 1);
@@ -56,17 +56,19 @@ export function broadcastEventDeleted(eventId) {
 }
 
 export function broadcastMessageCreated(message) {
-  broadcast('message_created', message);
+  // Clients fetch private message contents through the authenticated API.
+  broadcast('message_created');
 }
 
 export function broadcastConversationUpdated(conversation) {
-  broadcast('conversation_updated', conversation);
+  // Treat this as a refresh signal; conversation details stay behind the API.
+  broadcast('conversation_updated');
 }
 
 export function broadcastSafetyEvent(event) {
-  broadcast('safety_event', event);
+  broadcast('safety_event');
 }
 
 export function broadcastModerationEvent(event) {
-  broadcast('moderation_event', event);
+  broadcast('moderation_event');
 }

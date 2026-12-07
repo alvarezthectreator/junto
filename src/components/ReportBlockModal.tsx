@@ -36,8 +36,8 @@ export const ReportBlockModal: React.FC<ReportBlockModalProps> = ({
     const nextEvidence: SafetyEvidenceAttachment[] = [];
 
     for (const file of files.slice(0, 3)) {
-      if (file.size > 4 * 1024 * 1024) {
-        alert(`${file.name} is too large. Please keep evidence files under 4MB.`);
+      if (file.size > 3 * 1024 * 1024) {
+        alert(`${file.name} is too large. Please keep evidence files under 3 MB.`);
         continue;
       }
 
@@ -65,6 +65,8 @@ export const ReportBlockModal: React.FC<ReportBlockModalProps> = ({
         attachment.remoteUrl = uploaded.url;
       } catch (uploadError) {
         console.error('Failed to upload report evidence:', uploadError);
+        alert(`Could not upload ${file.name}. Please try a smaller file.`);
+        continue;
       }
 
       nextEvidence.push(attachment);

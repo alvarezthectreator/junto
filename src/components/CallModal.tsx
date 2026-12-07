@@ -41,12 +41,12 @@ const STATE_LABELS: Record<string, string> = {
  * Wraps API.sendMessage — signals are JSON-encoded as special messages.
  * Both peers must be online and polling / using the same signal channel.
  */
-async function sendSignalViaAPI(signal: WebRTCSignal): Promise<void> {
-  if (!signal.to) return;
+async function sendSignalViaAPI(signal: WebRTCSignal, conversationId?: string): Promise<void> {
+  if (!signal.to) {
+    throw new Error('No call recipient is selected.');
+  }
   const encoded = JSON.stringify({ __webrtc_signal__: true, ...signal });
-  await API.sendMessage(null, signal.to, encoded, 'text').catch((err) => {
-    console.warn('[WebRTC] Failed to send signal:', err);
-  });
+  await API.sendMessage(conversationId || null, signal.to, encoded, 'text');
 }
 
 function buildCallSummaryMessage(type: 'audio' | 'video', reason: 'completed' | 'missed' | 'declined') {
@@ -93,7 +93,7 @@ export function CallModal({
     mode: type,
     localUserId,
     remoteUserId,
-    sendSignal: sendSignalViaAPI,
+    sendSignal: (signal) => sendSignalViaAPI(signal, conversationId),
   });
 
   // Wire streams to <video> elements
@@ -121,14 +121,13 @@ export function CallModal({
     return () => window.clearTimeout(timeout);
   }, [callState, onClose]);
 
-  // Auto-start outgoing call or handle the first incoming offer.
+  // Outgoing calls start immediately; incoming calls wait for the receiver.
   useEffect(() => {
     if (incomingSignal) {
       const signalKey = JSON.stringify(incomingSignal);
       if (initialSignalKeyRef.current !== signalKey) {
         initialSignalKeyRef.current = signalKey;
         processedSignalKeysRef.current.add(signalKey);
-        void handleIncomingSignal(incomingSignal);
       }
       return;
     }
@@ -137,7 +136,7 @@ export function CallModal({
       initialSignalKeyRef.current = 'outgoing-started';
       void startCall();
     }
-  }, [incomingSignal, handleIncomingSignal, startCall]);
+  }, [incomingSignal, startCall]);
 
   // Keep the live call synchronized with new offer/answer/ICE messages in the active conversation.
   useEffect(() => {
@@ -208,6 +207,10 @@ export function CallModal({
 
   const isConnected = callState === 'connected';
   const isVideo = type === 'video';
+  const isIncomingPending = Boolean(incomingSignal && callState === 'idle');
+  const callStateLabel = isIncomingPending
+    ? `Incoming ${isVideo ? 'video' : 'voice'} call`
+    : STATE_LABELS[callState] ?? 'Calling…';
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 px-4 backdrop-blur-sm">
@@ -230,7 +233,7 @@ export function CallModal({
                   <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#F59E0B] to-[#FB923C] text-3xl font-bold text-white">
                     {name.charAt(0).toUpperCase()}
                   </div>
-                  <p className="text-sm text-gray-400">{STATE_LABELS[callState] ?? 'Calling…'}</p>
+                  <p className="text-sm text-gray-400">{callStateLabel}</p>
                 </div>
               </div>
             )}
@@ -270,7 +273,7 @@ export function CallModal({
             </div>
             <p className="text-lg font-semibold text-white">{name}</p>
             <p className="mt-1 text-sm text-gray-400">
-              {isConnected ? 'Voice call in progress' : STATE_LABELS[callState] ?? 'Calling…'}
+              {isConnected ? 'Voice call in progress' : callStateLabel}
             </p>
           </div>
         )}
@@ -291,7 +294,7 @@ export function CallModal({
             ) : (
               <>
                 <Loader2 size={13} className="animate-spin text-[#FBBF24]" />
-                <span>{STATE_LABELS[callState] ?? '…'}</span>
+                <span>{callStateLabel}</span>
               </>
             )}
           </div>

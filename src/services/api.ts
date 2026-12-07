@@ -893,6 +893,28 @@ export async function signup(
   }
 }
 
+export async function signupWithGoogle(
+  credential: string,
+  profile?: { dateOfBirth: string; gender: string; country: string }
+): Promise<{ success: boolean; requires_profile?: boolean; email?: string; session_token?: string; user?: User }> {
+  const response = await apiCall('/auth/google', 'POST', {
+    credential,
+    dateOfBirth: profile?.dateOfBirth,
+    gender: profile?.gender,
+    country: profile?.country,
+  });
+
+  if (response.session_token && response.user) {
+    setStoredSessionToken(response.session_token);
+    sessionStorage.setItem(SESSION_USER_ID_KEY, response.user.id);
+    sessionStorage.setItem(SESSION_CURRENT_USER_KEY, JSON.stringify(response.user));
+    localStorage.removeItem(SESSION_USER_ID_KEY);
+    localStorage.removeItem(SESSION_CURRENT_USER_KEY);
+  }
+
+  return response;
+}
+
 export async function verifySession(): Promise<{ valid: boolean; user: User }> {
   try {
     return await apiCall('/auth/verify');
@@ -1152,6 +1174,16 @@ export async function uploadMedia(
   dataUrl: string,
   options?: { fileName?: string; mimeType?: string; folder?: string }
 ): Promise<UploadedMedia> {
+  if (import.meta.env.PROD) {
+    const commaIndex = dataUrl.indexOf(',');
+    const base64Payload = commaIndex >= 0 ? dataUrl.slice(commaIndex + 1) : '';
+    const paddingBytes = base64Payload.endsWith('==') ? 2 : base64Payload.endsWith('=') ? 1 : 0;
+    const estimatedBytes = Math.max(0, Math.floor(base64Payload.length * 3 / 4) - paddingBytes);
+    if (estimatedBytes > 3 * 1024 * 1024) {
+      throw new Error('Media uploads must be 3 MB or smaller on Vercel.');
+    }
+  }
+
   return apiCall('/uploads/media', 'POST', {
     data_url: dataUrl,
     file_name: options?.fileName,

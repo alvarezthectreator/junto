@@ -58,6 +58,11 @@ export class RealtimeSocket {
 
   private connect() {
     try {
+      if (import.meta.env.PROD && !appConfig.wsUrl) {
+        this.callbacks.onConnectionClose?.();
+        return;
+      }
+
       const wsUrl = resolveWebSocketUrl();
       this.ws = new WebSocket(wsUrl);
 

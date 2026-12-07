@@ -280,6 +280,8 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
     };
 
     fetchEvents();
+    const refreshInterval = window.setInterval(fetchEvents, 30000);
+    return () => window.clearInterval(refreshInterval);
   }, [selectedCity]);
 
   // Connect to WebSocket for real-time updates

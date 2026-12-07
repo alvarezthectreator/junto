@@ -1,9 +1,40 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Shield, MapPin, Loader, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { DottedSurface } from '../components/ui/dotted-surface';
 import * as API from '../services/api';
+import { appConfig } from '../config/appConfig';
+
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleIdentityButtonOptions {
+  theme: 'outline';
+  size: 'large';
+  text: 'continue_with';
+  shape: 'rectangular';
+  width: number;
+  logo_alignment: 'left';
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: GoogleCredentialResponse) => void;
+            auto_select?: boolean;
+          }) => void;
+          renderButton: (element: HTMLElement, options: GoogleIdentityButtonOptions) => void;
+        };
+      };
+    };
+  }
+}
 
 const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 const countryDisplayNames = new Intl.DisplayNames(['en'], { type: 'region' });
@@ -46,8 +77,87 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
   const [signupCountry, setSignupCountry] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
+  const [googleCredential, setGoogleCredential] = useState('');
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const signupAge = calculateAgeFromDob(signupDob);
   const authMode: 'login' | 'signup' = mode === 'signup' ? 'signup' : 'login';
+
+  useEffect(() => {
+    const mount = googleButtonRef.current;
+    if (authMode !== 'signup' || !appConfig.googleClientId || !mount) return;
+
+    let cancelled = false;
+    let script = document.querySelector<HTMLScriptElement>('script[data-google-identity]');
+    const renderGoogleButton = () => {
+      const googleId = window.google?.accounts?.id;
+      if (cancelled || !googleId || !googleButtonRef.current) return;
+
+      googleButtonRef.current.replaceChildren();
+      googleId.initialize({
+        client_id: appConfig.googleClientId,
+        auto_select: false,
+        callback: (response) => {
+          if (!response.credential) {
+            setError('Google sign-in did not return a credential. Please try again.');
+            return;
+          }
+
+          setLoading(true);
+          setError('');
+          void API.signupWithGoogle(response.credential)
+            .then((result) => {
+              if (result.requires_profile) {
+                setGoogleCredential(response.credential!);
+                setSignupEmail(result.email || '');
+                return;
+              }
+              if (!result.user || !result.session_token) {
+                throw new Error('Google sign-in could not create a session.');
+              }
+
+              sessionStorage.setItem('displayName', result.user.display_name || result.user.username || '');
+              onLogin(result.user, result.session_token);
+              setMode('landing');
+            })
+            .catch((err: any) => setError(err.message || 'Google sign-in failed. Please try again.'))
+            .finally(() => setLoading(false));
+        },
+      });
+      googleId.renderButton(googleButtonRef.current, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'rectangular',
+        width: Math.min(Math.max(googleButtonRef.current.clientWidth, 240), 420),
+        logo_alignment: 'left',
+      });
+    };
+
+    const handleScriptError = () => setError('Google sign-in could not load. Check your connection and try again.');
+    if (window.google?.accounts?.id) {
+      renderGoogleButton();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.dataset.googleIdentity = 'true';
+      document.head.appendChild(script);
+    }
+    script.addEventListener('load', renderGoogleButton);
+    script.addEventListener('error', handleScriptError);
+
+    return () => {
+      cancelled = true;
+      script?.removeEventListener('load', renderGoogleButton);
+      script?.removeEventListener('error', handleScriptError);
+    };
+  }, [authMode, onLogin]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,6 +184,41 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (googleCredential) {
+      const age = calculateAgeFromDob(signupDob);
+      if (!signupDob || !signupGender || !signupCountry) {
+        setError('Please add your date of birth, gender, and country to finish registration.');
+        return;
+      }
+      if (age === null) {
+        setError('Please enter a valid date of birth.');
+        return;
+      }
+      if (age < 18) {
+        setError('You must be at least 18 years old to join Wantuu');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const response = await API.signupWithGoogle(googleCredential, {
+          dateOfBirth: signupDob,
+          gender: signupGender,
+          country: signupCountry,
+        });
+        if (!response.user || !response.session_token) {
+          throw new Error('Google registration could not create an account. Please try again.');
+        }
+        sessionStorage.setItem('displayName', response.user.display_name || response.user.username || '');
+        onLogin(response.user, response.session_token);
+        setMode('landing');
+      } catch (err: any) {
+        setError(err.message || 'Google registration failed. Please try again.');
+        setLoading(false);
+      }
+      return;
+    }
 
     if (!signupUsername || !signupEmail || !signupDob || !signupGender || !signupCountry || !signupPassword) {
       setError('Please fill in all fields');
@@ -401,6 +546,28 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                   </div>
                 )}
 
+                {authMode === 'signup' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 4 }}>
+                    {appConfig.googleClientId ? (
+                      <div ref={googleButtonRef} style={{ display: 'flex', justifyContent: 'center', minHeight: 40 }} />
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '10px 12px', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>
+                        Google sign-up needs an OAuth client ID to be configured.
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(255,255,255,0.35)', fontSize: 11 }}>
+                      <span style={{ height: 1, flex: 1, background: 'rgba(255,255,255,0.1)' }} />
+                      OR SIGN UP WITH EMAIL
+                      <span style={{ height: 1, flex: 1, background: 'rgba(255,255,255,0.1)' }} />
+                    </div>
+                    {googleCredential && (
+                      <p style={{ margin: 0, color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'center' }}>
+                        Google account selected. Add your date of birth, gender, and country to finish.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Email (Signup only) */}
                 {authMode === 'signup' && (
                   <div>
@@ -419,6 +586,7 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                       type="email"
                       value={signupEmail}
                       onChange={(e) => setSignupEmail(e.target.value)}
+                      readOnly={Boolean(googleCredential)}
                       placeholder="your@email.com"
                       style={{
                         width: '100%',
@@ -578,7 +746,7 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                 )}
 
                 {/* Username */}
-                <div>
+                {(authMode === 'login' || !googleCredential) && <div>
                   <label style={{
                     fontSize: 'clamp(10px, 2vw, 11px)',
                     color: 'rgba(255,255,255,0.35)',
@@ -619,10 +787,10 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                       (e.target as HTMLInputElement).style.background = 'rgba(255,255,255,0.02)';
                     }}
                   />
-                </div>
+                </div>}
 
                 {/* Password */}
-                <div>
+                {(authMode === 'login' || !googleCredential) && <div>
                   <label style={{
                     fontSize: 'clamp(10px, 2vw, 11px)',
                     color: 'rgba(255,255,255,0.35)',
@@ -684,10 +852,10 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
-                </div>
+                </div>}
 
                 {/* Confirm Password (Signup only) */}
-                {authMode === 'signup' && (
+                {authMode === 'signup' && !googleCredential && (
                   <div>
                     <label style={{
                       fontSize: 'clamp(10px, 2vw, 11px)',
@@ -763,7 +931,7 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                   }}
                 >
                   {loading && <Loader size={18} style={{ animation: 'spin 1s linear infinite' }} />}
-                  {loading ? 'Processing...' : (authMode === 'login' ? 'Log In' : 'Create Account')}
+                  {loading ? 'Processing...' : (authMode === 'login' ? 'Log In' : googleCredential ? 'Finish Google Sign-up' : 'Create Account')}
                 </button>
 
                 {authMode === 'login' && (
@@ -796,6 +964,7 @@ export function Landing({ onLogin, onSignupWithOTP }: { onLogin: (user: any, tok
                     type="button"
                     onClick={() => {
                       setMode(authMode === 'login' ? 'signup' : 'login');
+                      setGoogleCredential('');
                       setError('');
                     }}
                     style={{

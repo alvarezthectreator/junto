@@ -1,13 +1,27 @@
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import db from './connection.js';
+import db, { isPostgres, query } from './connection.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 export async function initializeDatabase() {
   try {
+    if (isPostgres) {
+      const schema = readFileSync(join(__dirname, 'schema-postgres.sql'), 'utf8');
+      const statements = schema
+        .split(';')
+        .map((statement) => statement.trim())
+        .filter(Boolean);
+
+      for (const statement of statements) {
+        await query(statement);
+      }
+
+      return;
+    }
+
     console.log('📦 Creating database tables...');
     const schema = readFileSync(join(__dirname, 'schema.sql'), 'utf8');
     
@@ -94,6 +108,7 @@ function ensureProductionTables() {
     `ALTER TABLE users ADD COLUMN city VARCHAR(100);`,
     `ALTER TABLE users ADD COLUMN country VARCHAR(100);`,
     `ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT false;`,
+    `ALTER TABLE users ADD COLUMN google_sub VARCHAR(255);`,
     `ALTER TABLE users ADD COLUMN phone_verified BOOLEAN DEFAULT false;`,
     `ALTER TABLE users ADD COLUMN verification_status VARCHAR(50) DEFAULT 'unverified';`,
     `ALTER TABLE users ADD COLUMN referred_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL;`,
