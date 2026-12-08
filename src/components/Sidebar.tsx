@@ -93,7 +93,7 @@ export function Sidebar({ activeNav, onLogout, handleLogout, onNavigate, setActi
 
   return (
     <motion.div 
-      className={`app-desktop-sidebar ${mobileGlobal ? 'app-global-mobile-nav' : ''} fixed inset-x-0 bottom-0 z-50 w-full border-t border-white/10 bg-[#0B1016]/95 px-1.5 pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-14px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl md:px-4 md:py-3 md:pb-3 ${mobileGlobal ? 'md:hidden' : 'rounded-t-2xl'} ${isFeedLayout && !mobileGlobal ? 'md:inset-y-0 md:left-0 md:right-auto md:flex md:h-screen md:w-[76px] md:flex-col md:rounded-none md:border-r md:border-t-0 md:bg-[#0a0f12] md:px-2 md:py-4 md:pb-4 md:shadow-none' : ''}`}
+      className={`app-desktop-sidebar ${mobileGlobal ? 'app-global-mobile-nav' : ''} fixed inset-x-0 bottom-0 z-50 w-full bg-[#0B1016]/95 px-1 pt-0.5 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl md:px-4 md:py-3 md:pb-3 ${mobileGlobal ? 'md:hidden' : 'border-t border-white/10'} ${isFeedLayout && !mobileGlobal ? 'md:inset-y-0 md:left-0 md:right-auto md:flex md:h-screen md:w-[76px] md:flex-col md:rounded-none md:border-r md:border-t-0 md:bg-[#0a0f12] md:px-2 md:py-4 md:pb-4 md:shadow-none' : ''}`}
       initial={{ y: 100, opacity: 0 }}
       animate={{ y: isVisible ? 0 : 100, opacity: isVisible ? 1 : 0 }}
       transition={{ type: 'spring', stiffness: 220, damping: 24 }}
@@ -275,7 +275,7 @@ function NavItem({
       variants={bgVariants}
       animate={isActive ? 'active' : isHovered ? 'hover' : 'inactive'}
       transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-      className={`app-sidebar-item ${desktopOnly ? 'hidden md:flex' : ''} flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[9px] md:gap-1 md:px-2 md:py-2 md:text-xs md:flex-none font-semibold whitespace-nowrap backdrop-blur-sm border border-transparent relative group ${compact ? 'md:h-12 md:w-14 md:flex md:justify-center md:rounded-2xl md:px-0 md:py-0' : ''} ${
+      className={`app-sidebar-item ${desktopOnly ? 'hidden md:flex' : ''} flex min-w-0 flex-1 flex-col items-center justify-center gap-0.25 px-0 py-1 text-[8px] md:gap-1 md:px-2 md:py-2 md:text-xs md:flex-none font-semibold whitespace-nowrap relative group ${compact ? 'md:h-12 md:w-14 md:flex md:justify-center md:rounded-2xl md:px-0 md:py-0' : ''} ${
         isActive 
           ? 'border-[#F59E0B]/30' 
           : 'border-white/5'
@@ -296,7 +296,7 @@ function NavItem({
         variants={iconVariants}
         animate={isActive ? 'active' : isHovered ? 'hover' : 'inactive'}
         transition={{ type: 'spring', stiffness: 250, damping: 15 }}
-        className={`relative z-10 ${compact ? 'md:[&>svg]:h-6 md:[&>svg]:w-6' : ''} ${
+        className={`relative z-10 [&>svg]:h-[16px] [&>svg]:w-[16px] ${compact ? 'md:[&>svg]:h-6 md:[&>svg]:w-6' : ''} ${
           isActive ? compact ? 'text-white' : 'text-white drop-shadow-[0_0_8px_rgba(245,158,11,0.4)]' : 'text-gray-300'
         }`}
       >

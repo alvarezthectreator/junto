@@ -51,7 +51,7 @@ body {
     right: 0 !important;
     bottom: 0 !important;
     width: 100% !important;
-    min-height: calc(62px + env(safe-area-inset-bottom));
+    min-height: calc(54px + env(safe-area-inset-bottom));
     padding-inline: 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -72,7 +72,7 @@ body {
   }
 
   #root:has(.app-global-mobile-nav) #app-main {
-    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+    padding-bottom: calc(54px + env(safe-area-inset-bottom));
   }
 }
 
