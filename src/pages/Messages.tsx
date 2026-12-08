@@ -346,6 +346,7 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
   const [mobileShowChat, setMobileShowChat] = useState(false);
 
   const [callMode, setCallMode] = useState<'audio' | 'video' | null>(null);
+  const callModeRef = useRef<'audio' | 'video' | null>(null);
   const [incomingSignal, setIncomingSignal] = useState<WebRTCSignal | null>(null);
 
   const [isRecording, setIsRecording] = useState(false);
@@ -364,11 +365,13 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
   }, [store.threads, activeConversation]);
 
   function handleStartCall(type: 'audio' | 'video') {
+    callModeRef.current = type;
     setCallMode(type);
     setIncomingSignal(null);
   }
 
   function handleEndCall() {
+    callModeRef.current = null;
     setCallMode(null);
     setIncomingSignal(null);
   }
@@ -449,9 +452,11 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
                 parsed.type === 'offer' &&
                 String(parsed.to || '') === String(currentUser.id) &&
                 String(parsed.from || '') !== String(currentUser.id) &&
-                !callMode
+                !callModeRef.current
               ) {
-                setCallMode(parsed.mode === 'video' ? 'video' : 'audio');
+                const incomingMode = parsed.mode === 'video' ? 'video' : 'audio';
+                callModeRef.current = incomingMode;
+                setCallMode(incomingMode);
                 setIncomingSignal(parsed);
               }
             }

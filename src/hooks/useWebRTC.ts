@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { appConfig } from '../config/appConfig';
 
 export type CallState =
   | 'idle'
@@ -52,8 +53,13 @@ export interface UseWebRTCReturn {
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
-  // Add TURN servers here for production reliability:
-  // { urls: 'turn:your-turn-server.com', username: '...', credential: '...' }
+  ...(appConfig.turnUrl
+    ? [{
+        urls: appConfig.turnUrl.split(',').map((url) => url.trim()).filter(Boolean),
+        ...(appConfig.turnUsername ? { username: appConfig.turnUsername } : {}),
+        ...(appConfig.turnCredential ? { credential: appConfig.turnCredential } : {}),
+      }]
+    : []),
 ];
 
 export function useWebRTC({
