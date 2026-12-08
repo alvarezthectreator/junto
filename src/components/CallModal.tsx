@@ -76,6 +76,7 @@ export function CallModal({
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const processedSignalKeysRef = useRef<Set<string>>(new Set());
   const initialSignalKeyRef = useRef<string | null>(null);
+  const initialSignalSnapshotDoneRef = useRef(false);
 
   const {
     callState,
@@ -152,6 +153,21 @@ export function CallModal({
         if (!active) return;
 
         const messages = Array.isArray(response?.messages) ? response.messages : [];
+
+        if (!initialSignalSnapshotDoneRef.current) {
+          for (const message of messages) {
+            try {
+              const existingSignal = JSON.parse(message.content || 'null') as WebRTCSignal & { __webrtc_signal__?: boolean };
+              if (existingSignal?.__webrtc_signal__) {
+                processedSignalKeysRef.current.add(JSON.stringify(existingSignal));
+              }
+            } catch {
+              // Ignore non-WebRTC messages during the snapshot.
+            }
+          }
+          initialSignalSnapshotDoneRef.current = true;
+        }
+
         for (const message of messages) {
           let parsed: WebRTCSignal & { __webrtc_signal__?: boolean } | null = null;
           try {

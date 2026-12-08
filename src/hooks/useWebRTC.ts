@@ -162,8 +162,7 @@ export function useWebRTC({
           return;
         }
         if (state === 'disconnected') {
-          setCallState('ended');
-          cleanup();
+          setCallState((current) => current === 'connected' ? 'connecting' : current);
         }
       };
 

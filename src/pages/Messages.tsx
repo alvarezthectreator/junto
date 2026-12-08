@@ -445,7 +445,8 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
             const threadResponse = await API.getConversation(String(conversation.id)).catch(() => ({ messages: [] }));
             const backendMessages = Array.isArray((threadResponse as any)?.messages) ? (threadResponse as any).messages : [];
 
-            for (const msg of backendMessages) {
+            for (let messageIndex = 0; messageIndex < backendMessages.length; messageIndex += 1) {
+              const msg = backendMessages[messageIndex];
               const parsed = parseWebRTCSignal(msg.content);
               if (
                 parsed?.__webrtc_signal__ &&
@@ -454,10 +455,22 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
                 String(parsed.from || '') !== String(currentUser.id) &&
                 !callModeRef.current
               ) {
-                const incomingMode = parsed.mode === 'video' ? 'video' : 'audio';
-                callModeRef.current = incomingMode;
-                setCallMode(incomingMode);
-                setIncomingSignal(parsed);
+                const offerTime = Date.parse(String(msg.created_at || ''));
+                const isRecentOffer = Number.isNaN(offerTime) || Date.now() - offerTime <= 120_000;
+                const laterSignals = backendMessages
+                  .slice(messageIndex + 1)
+                  .map((laterMessage: any) => parseWebRTCSignal(laterMessage.content))
+                  .filter(Boolean) as ParsedWebRTCSignal[];
+                const offerAlreadyAnsweredOrEnded = laterSignals.some((laterSignal) =>
+                  laterSignal.type === 'answer' || laterSignal.type === 'hang-up'
+                );
+
+                if (isRecentOffer && !offerAlreadyAnsweredOrEnded) {
+                  const incomingMode = parsed.mode === 'video' ? 'video' : 'audio';
+                  callModeRef.current = incomingMode;
+                  setCallMode(incomingMode);
+                  setIncomingSignal(parsed);
+                }
               }
             }
 
@@ -590,6 +603,19 @@ export function Messages({ currentUser: currentUserProp, onNavigate = () => {} }
         void syncBackendConversations();
         const receivedMessage = payload?.message;
         const conversationId = String(payload?.conversation_id || '');
+        const realtimeSignal = parseWebRTCSignal(receivedMessage?.content);
+        if (
+          realtimeSignal?.__webrtc_signal__ &&
+          realtimeSignal.type === 'offer' &&
+          String(realtimeSignal.to || '') === String(currentUser.id) &&
+          String(realtimeSignal.from || '') !== String(currentUser.id) &&
+          !callModeRef.current
+        ) {
+          const incomingMode = realtimeSignal.mode === 'video' ? 'video' : 'audio';
+          callModeRef.current = incomingMode;
+          setCallMode(incomingMode);
+          setIncomingSignal(realtimeSignal);
+        }
         if (
           conversationId &&
           String(receivedMessage?.receiver_id || '') === String(currentUser.id) &&
