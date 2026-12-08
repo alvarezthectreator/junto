@@ -52,7 +52,18 @@ body {
     bottom: 0 !important;
     width: 100% !important;
     min-height: calc(62px + env(safe-area-inset-bottom));
+    padding-inline: 0;
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .app-global-mobile-nav nav,
+  .app-global-mobile-nav nav > div {
+    width: 100%;
+  }
+
+  .app-global-mobile-nav .app-sidebar-item {
+    width: auto;
+    flex: 1 1 0;
   }
 
   #app-main,

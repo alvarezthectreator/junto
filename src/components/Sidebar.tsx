@@ -114,8 +114,8 @@ export function Sidebar({ activeNav, onLogout, handleLogout, onNavigate, setActi
         </button>
       )}
 
-      <nav className={`flex items-center justify-between gap-0.5 md:gap-3 max-w-7xl mx-auto ${isFeedLayout ? 'md:h-full md:w-full md:mx-0 md:max-w-none md:flex-col md:justify-start' : ''}`}>
-        <div className={`flex items-center justify-center gap-0.5 md:gap-4 flex-1 min-w-0 ${isFeedLayout ? 'md:mt-1 md:w-full md:flex-1 md:flex-col md:justify-start md:gap-2' : ''}`}>
+      <nav className={`flex w-full items-stretch justify-evenly gap-0 md:gap-3 md:max-w-7xl md:mx-auto ${isFeedLayout ? 'md:h-full md:w-full md:mx-0 md:max-w-none md:flex-col md:justify-start' : ''}`}>
+        <div className={`flex w-full items-stretch justify-evenly gap-0 md:gap-4 md:flex-1 md:min-w-0 ${isFeedLayout ? 'md:mt-1 md:w-full md:flex-1 md:flex-col md:justify-start md:gap-2' : ''}`}>
           {/* Discover Section */}
           <NavItem
             icon={<House size={20} />}
@@ -275,7 +275,7 @@ function NavItem({
       variants={bgVariants}
       animate={isActive ? 'active' : isHovered ? 'hover' : 'inactive'}
       transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-      className={`app-sidebar-item ${desktopOnly ? 'hidden md:flex' : ''} flex flex-col items-center gap-0.5 md:gap-1 px-1 md:px-2 py-1.5 md:py-2 rounded-xl relative group text-[9px] md:text-xs font-semibold whitespace-nowrap backdrop-blur-sm border border-transparent ${compact ? 'md:h-12 md:w-14 md:justify-center md:rounded-2xl md:px-0 md:py-0' : ''} ${
+      className={`app-sidebar-item ${desktopOnly ? 'hidden md:flex' : ''} flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[9px] md:gap-1 md:px-2 md:py-2 md:text-xs md:flex-none font-semibold whitespace-nowrap backdrop-blur-sm border border-transparent relative group ${compact ? 'md:h-12 md:w-14 md:flex md:justify-center md:rounded-2xl md:px-0 md:py-0' : ''} ${
         isActive 
           ? 'border-[#F59E0B]/30' 
           : 'border-white/5'
