@@ -49,6 +49,34 @@ body {
   :root {
     --bottom-nav-clearance: 84px;
   }
+
+  .app-desktop-sidebar {
+    width: 76px;
+  }
+
+  .app-sidebar-item {
+    transition: width 180ms ease, background-color 180ms ease, padding 180ms ease;
+  }
+
+  .app-sidebar-item:hover {
+    position: relative;
+    z-index: 50;
+    align-self: flex-start;
+    width: 144px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .app-sidebar-item:hover .app-sidebar-label {
+    display: block;
+  }
+
+  #root:has(.app-desktop-sidebar) {
+    padding-left: 76px;
+    padding-bottom: 0;
+  }
 }
 
 /* Responsive Media Elements */

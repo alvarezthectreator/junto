@@ -93,6 +93,20 @@ export async function uploadMedia(req, res) {
       return res.status(400).json({ error: 'Invalid data_url payload' });
     }
 
+    const allowedMimeTypes = new Set([
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'video/mp4',
+      'video/webm',
+      'video/quicktime',
+    ]);
+    if (!allowedMimeTypes.has(parsed.mimeType.toLowerCase())) {
+      return res.status(415).json({ error: 'Unsupported media type.' });
+    }
+
     const maxUploadBytes = 3 * 1024 * 1024;
     if (process.env.VERCEL && parsed.buffer.length > maxUploadBytes) {
       return res.status(413).json({ error: 'Media uploads must be 3 MB or smaller on Vercel.' });

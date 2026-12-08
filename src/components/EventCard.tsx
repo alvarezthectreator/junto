@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, Share2, AlertCircle, MapPin } from 'lucide-react';
+import { Bookmark, Calendar, Clock, Heart, MessageCircle, Share2, AlertCircle, MapPin } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { isEventExpired, getRemainingCapacity, getCapacityPercentage } from '../utils/eventUtils';
 import { resolveMediaUrl } from '../utils/avatar';
 import { WhatsAppShareButton } from './WhatsAppShareButton';
 
 interface EventCardProps {
+  variant?: 'default' | 'feed';
   userInitial: string;
   userName: string;
   actionText: string;
@@ -28,6 +29,10 @@ interface EventCardProps {
   onOpenUser?: (user: any) => void;
   onCardClick?: () => void;
   onSaveChange?: (saved: boolean) => void;
+  onLike?: () => void;
+  onComments?: () => void;
+  isLiked?: boolean;
+  isSaved?: boolean;
   userAvatar?: string;
   eventTime?: string;
   maxCapacity?: number;
@@ -37,6 +42,7 @@ interface EventCardProps {
 }
 
 export function EventCard({
+  variant = 'default',
   userInitial,
   userName,
   actionText,
@@ -59,6 +65,10 @@ export function EventCard({
   onOpenUser,
   onCardClick,
   onSaveChange,
+  onLike,
+  onComments,
+  isLiked = false,
+  isSaved = false,
   userAvatar,
   eventTime = '',
   maxCapacity,
@@ -148,14 +158,14 @@ export function EventCard({
           }
         }
       }}
-      className={`bg-[#1A1A21] rounded-3xl border transition-colors relative overflow-hidden flex flex-col h-full group ${
+      className={`${variant === 'feed' ? 'bg-[#121D29] border-[#26384B]' : 'bg-[#1A1A21] border-white/5'} rounded-3xl border transition-colors relative overflow-hidden flex flex-col h-full group ${
         eventExpired 
-          ? 'opacity-60 border-white/5 hover:border-white/5' 
-          : 'border-white/5 hover:border-white/10'
+          ? 'opacity-60 hover:border-white/5'
+          : variant === 'feed' ? 'hover:border-sky-300/35 hover:bg-[#142232]' : 'hover:border-white/10'
       }`}>
       
       {/* Top Accent Stripe */}
-      <div className={`absolute top-0 left-0 w-full h-1 z-20 ${eventExpired ? 'bg-gray-500' : accentColor}`} />
+      <div className={`absolute top-0 left-0 w-full h-1 z-20 ${eventExpired ? 'bg-gray-500' : variant === 'feed' ? 'bg-sky-400' : accentColor}`} />
 
       {/* Expired Badge */}
       {eventExpired && (
@@ -175,19 +185,51 @@ export function EventCard({
 
       {/* Cover Image */}
       {resolvedCoverImage &&
-      <div className={`w-full h-36 sm:h-44 md:h-56 relative overflow-hidden ${eventExpired ? 'bg-gray-900' : 'bg-[#0F0F13]'}`}>
+      <div className={`w-full ${variant === 'feed' ? 'aspect-[16/10]' : 'h-36 sm:h-44 md:h-56'} relative overflow-hidden ${eventExpired ? 'bg-gray-900' : variant === 'feed' ? 'bg-[#0B121B]' : 'bg-[#0F0F13]'}`}>
           <img
           src={resolvedCoverImage}
           alt={actionText}
           className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${eventExpired ? 'opacity-40' : ''}`} />
         
-          <div className="absolute inset-0 bg-gradient-to-t from-[#1A1A21] via-transparent to-transparent opacity-90"></div>
+          <div className={`absolute inset-0 bg-gradient-to-t ${variant === 'feed' ? 'from-[#121D29]' : 'from-[#1A1A21]'} via-transparent to-transparent opacity-90`}></div>
         </div>
       }
 
       <div
         className={`p-3 sm:p-4 md:p-6 flex flex-col flex-1 relative z-10 ${resolvedCoverImage ? 'pt-2 sm:pt-3 md:pt-4' : ''}`}>
-        
+        {variant === 'feed' && (
+          <div className="mb-5 flex items-center gap-5 border-b border-[#26384B] pb-4">
+            <button
+              type="button"
+              aria-label={isLiked ? 'Unlike event' : 'Like event'}
+              aria-pressed={isLiked}
+              onClick={(event) => { event.stopPropagation(); onLike?.(); }}
+              className={`inline-flex items-center gap-2 text-sm font-semibold transition-colors ${isLiked ? 'text-rose-400' : 'text-slate-300 hover:text-rose-300'}`}
+            >
+              <Heart size={20} className={isLiked ? 'fill-current' : ''} />
+              <span>{isLiked ? 'Liked' : 'Like'}</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Open event comments and details"
+              onClick={(event) => { event.stopPropagation(); onComments?.(); }}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-slate-300 transition-colors hover:text-sky-200"
+            >
+              <MessageCircle size={20} />
+              <span>Comment</span>
+            </button>
+            <button
+              type="button"
+              aria-label={isSaved ? 'Remove from saved plans' : 'Save plan'}
+              aria-pressed={isSaved}
+              onClick={(event) => { event.stopPropagation(); onSaveChange?.(!isSaved); }}
+              className={`ml-auto inline-flex items-center gap-2 text-sm font-semibold transition-colors ${isSaved ? 'text-sky-200' : 'text-slate-400 hover:text-white'}`}
+            >
+              <Bookmark size={19} className={isSaved ? 'fill-current' : ''} />
+            </button>
+          </div>
+        )}
+
         {/* Header */}
         <div 
           className="flex items-start gap-2 sm:gap-3 md:gap-4 mb-2 sm:mb-3 md:mb-4 cursor-pointer group/header transition-opacity hover:opacity-80"
@@ -208,11 +250,12 @@ export function EventCard({
             }
           }}>
           <div
-            className={`w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center text-sm sm:text-base md:text-lg font-semibold tracking-[0.02em] text-white shadow-sm shrink-0 ${accentColor}`}>
+            className={`w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center text-sm sm:text-base md:text-lg font-semibold tracking-[0.02em] text-white shadow-sm shrink-0 ${variant === 'feed' ? 'bg-sky-500' : accentColor}`}>
             
             {userInitial}
           </div>
           <div className="flex-1 min-w-0">
+            <p className="truncate text-sm font-semibold text-white">{resolvedUserName}</p>
             <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[9px] sm:text-xs font-semibold ${
@@ -318,7 +361,9 @@ export function EventCard({
                 ? 'bg-gray-600 text-gray-300 cursor-not-allowed opacity-50'
                 : isAtCapacity
                 ? 'bg-red-600/50 text-red-100 cursor-not-allowed opacity-75'
-                : 'bg-gradient-to-r from-[#F59E0B] via-[#FB923C] to-[#FCD34D] text-white hover:opacity-90 shadow-[0_8px_24px_rgba(245,158,11,0.25)]'
+                : variant === 'feed'
+                  ? 'bg-sky-400 text-[#07111B] hover:bg-sky-300 shadow-[0_8px_24px_rgba(56,189,248,0.16)]'
+                  : 'bg-gradient-to-r from-[#F59E0B] via-[#FB923C] to-[#FCD34D] text-white hover:opacity-90 shadow-[0_8px_24px_rgba(245,158,11,0.25)]'
             }`}>
             
             {eventExpired ? 'Expired' : isAtCapacity ? 'Full' : onInterested ? 'Interested' : 'View event →'}

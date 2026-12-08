@@ -32,6 +32,7 @@ export type ConversationRecord = {
   routeLabel: string;
   time: string;
   unread: boolean;
+  unreadCount?: number;
   typing?: boolean;
   hangout: string;
   isGroup?: boolean;
@@ -331,9 +332,9 @@ export function flushScheduledMessages(store: MessageStore, now = Date.now()): M
         changed = true;
         return {
           ...message,
-          status: 'delivered' as const,
+          status: 'sent' as const,
           time: formatClock(now),
-          deliveredAt: nowIso(now),
+          deliveredAt: undefined,
         };
       });
 

@@ -502,7 +502,7 @@ function PersonCard({
             scrollContainer.scrollBy({ top: event.deltaY, behavior: 'auto' });
           }
         }}
-        className="absolute inset-0 z-0 h-full w-full cursor-pointer"
+        className="absolute inset-0 z-0 h-full w-full cursor-pointer md:inset-y-4 md:left-1/2 md:right-auto md:h-[calc(100%-2rem)] md:w-[min(56vw,calc((100vh-2rem)*0.5625))] md:-translate-x-1/2 md:overflow-hidden md:rounded-[24px] md:bg-[#080b0e]"
         style={{ touchAction: 'pan-y' }}
         aria-label={`Open ${person.name}'s media`}
       >
@@ -553,15 +553,15 @@ function PersonCard({
       </button>
 
       <div
-        className="absolute inset-0 z-10 pointer-events-none"
+        className="pointer-events-none absolute inset-0 z-10 md:inset-y-4 md:left-1/2 md:right-auto md:w-[min(56vw,calc((100vh-2rem)*0.5625))] md:-translate-x-1/2 md:rounded-[24px]"
         style={{
           background:
             'linear-gradient(to bottom, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.18) 20%, rgba(0,0,0,0.12) 58%, rgba(0,0,0,0.88) 100%)',
         }}
       />
 
-      <div className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="mx-auto flex w-full max-w-7xl items-start justify-between gap-4">
+      <div className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 lg:px-8 md:inset-y-4 md:left-1/2 md:right-auto md:w-[min(56vw,calc((100vh-2rem)*0.5625))] md:-translate-x-1/2 md:rounded-t-[24px] md:px-6 md:pt-6">
+        <div className="mx-auto flex w-full items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {person.media.map((_, index) => (
@@ -596,7 +596,7 @@ function PersonCard({
               )}
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2 md:hidden">
               <button
                 type="button"
                 onClick={handleFollow}
@@ -628,9 +628,9 @@ function PersonCard({
       </div>
       
 
-      <div className="absolute inset-x-0 bottom-0 z-20 px-3 pb-[calc(env(safe-area-inset-bottom)+60px)] sm:px-6 lg:px-8">
-        <div className="pointer-events-auto mx-auto max-w-7xl">
-          <div className="max-w-3xl">
+      <div className="absolute inset-x-0 bottom-0 z-20 px-3 pb-[calc(env(safe-area-inset-bottom)+60px)] sm:px-6 lg:px-8 md:bottom-4 md:left-1/2 md:right-auto md:w-[min(56vw,calc((100vh-2rem)*0.5625))] md:-translate-x-1/2 md:rounded-b-[24px] md:px-6 md:pb-6">
+        <div className="pointer-events-auto mx-auto w-full">
+          <div className="w-full">
             <div className="mb-2 flex flex-wrap gap-1.5">
               {person.hobbies.map((hobby) => (
                 <span
@@ -646,7 +646,7 @@ function PersonCard({
               {person.bio}
             </p>
 
-           <div className="mt-2.5 mb-2 flex flex-wrap gap-2">
+           <div className="mt-2.5 mb-2 flex flex-wrap gap-2 md:hidden">
               <button
                 type="button"
                 onClick={handlePass}
@@ -678,7 +678,7 @@ function PersonCard({
             <button
               type="button"
               onClick={() => onChat(person)}
-              className="mt-2 flex w-full items-center justify-between rounded-xl border border-[#FFD700]/25 bg-[#FFD700]/12 px-3 py-2.5 text-left transition hover:bg-[#FFD700]/16"
+              className="mt-2 flex w-full items-center justify-between rounded-xl border border-[#FFD700]/25 bg-[#FFD700]/12 px-3 py-2.5 text-left transition hover:bg-[#FFD700]/16 md:hidden"
             >
               <span className="text-xs font-semibold text-white/85">
                 Start a chat with {person.name}
@@ -689,6 +689,32 @@ function PersonCard({
             </button>
           </div>
         </div>
+      </div>
+
+      <div
+        className="pointer-events-auto absolute top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-3 md:flex"
+        style={{ left: 'calc(50% + min(28vw, calc((100vh - 2rem) * 0.28125)) + 20px)' }}
+      >
+        <button type="button" onClick={handlePass} className="flex flex-col items-center gap-1 text-[11px] font-semibold text-white" aria-label={`Pass on ${person.name}`} title="Pass">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-[#15171a] transition hover:bg-[#25282c]"><X size={25} /></span>
+          Pass
+        </button>
+        <button type="button" onClick={handleLike} className="flex flex-col items-center gap-1 text-[11px] font-semibold text-white" aria-label={`Like ${person.name}`} title="Like">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-[#15171a] transition hover:bg-[#25282c]"><Heart size={27} fill={liked ? '#f43f5e' : 'none'} className={liked ? 'text-rose-500' : ''} /></span>
+          {person.likeCount ?? 'Like'}
+        </button>
+        <button type="button" onClick={() => onChat(person)} className="flex flex-col items-center gap-1 text-[11px] font-semibold text-white" aria-label={`Message ${person.name}`} title="Message">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-[#15171a] transition hover:bg-[#25282c]"><MessageCircle size={25} /></span>
+          {person.commentCount ?? 'Message'}
+        </button>
+        <button type="button" onClick={handleFollow} className="flex flex-col items-center gap-1 text-[11px] font-semibold text-white" aria-label={`Create an event with ${person.name}`} title="Create event">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FFD700] text-black transition hover:bg-[#ffe13d]"><Plus size={27} /></span>
+          Event
+        </button>
+        <button type="button" onClick={() => onProfile(person)} className="flex flex-col items-center gap-1 text-[11px] font-semibold text-white" aria-label={`View ${person.name}'s profile`} title="View profile">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-[#15171a] transition hover:bg-[#25282c]"><UserPlus size={25} /></span>
+          Profile
+        </button>
       </div>
 
       {transitioning && (
@@ -1306,7 +1332,7 @@ useEffect(() => {
         </div>
       )}
 
-      <Sidebar activeNav="Nearby" onNavigate={onNavigate} setActiveNav={setActiveNav} />
+      <Sidebar activeNav="Nearby" onNavigate={onNavigate} setActiveNav={setActiveNav} variant="feed" />
 
       <MediaViewer
         open={viewer.open}

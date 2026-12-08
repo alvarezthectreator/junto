@@ -1,4 +1,5 @@
 import { appConfig } from '../config/appConfig';
+import { getSessionToken } from './api';
 
 function resolveWebSocketUrl() {
   const configured = appConfig.wsUrl;
@@ -68,6 +69,10 @@ export class RealtimeSocket {
 
       this.ws.onopen = () => {
         this.reconnectAttempts = 0;
+        const token = getSessionToken();
+        if (token) {
+          this.ws?.send(JSON.stringify({ type: 'authenticate', token }));
+        }
         this.callbacks.onConnectionOpen?.();
       };
 

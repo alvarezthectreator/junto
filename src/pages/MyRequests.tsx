@@ -608,9 +608,9 @@ export function MyRequests({ onNavigate, setActiveNav, onCloseSidebar }: MyReque
   const [userApplicationsLoading, setUserApplicationsLoading] = useState(true);
   const [userApplicationsError, setUserApplicationsError] = useState('');
   const [eventActivityFeed, setEventActivityFeed] = useState<EventActivity[]>([]);
-  const tabs: Array<{ key: RequestsTab; label: string; description: string }> = [
-    { key: 'Hosted', label: 'Hosted events', description: 'Manage applications on your events' },
-    { key: 'Applications', label: 'Application history', description: 'Track your requests and follow-ups' },
+  const tabs: Array<{ key: RequestsTab; label: string }> = [
+    { key: 'Hosted', label: 'Hosted' },
+    { key: 'Applications', label: 'Applications' },
   ];
 
   // Get current user ID from localStorage
@@ -1496,7 +1496,7 @@ export function MyRequests({ onNavigate, setActiveNav, onCloseSidebar }: MyReque
       )}
       
       <main className="flex-1 ml-0 md:ml-0 lg:ml-0 overflow-auto">
-        <div className="p-6 md:p-8 max-w-6xl mx-auto">
+        <div className="mx-auto max-w-[1440px] p-4 sm:p-6 md:p-8">
           <motion.div
             initial={{
               opacity: 0,
@@ -1512,94 +1512,76 @@ export function MyRequests({ onNavigate, setActiveNav, onCloseSidebar }: MyReque
             
 
 
-            {/* Header */}
-            <div className="mb-8">
-              <h2 className="text-4xl md:text-5xl font-serif font-bold mb-4 tracking-tight">
-                Your <span className="italic text-gradient font-normal">vibes.</span>
-              </h2>
-              <p className="text-gray-400 text-lg">
-                Track who's tagging along with your plans.
-              </p>
-            </div>
+            <header className="mb-7 flex flex-wrap items-center justify-between gap-4 sm:mb-8">
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FFD700] text-black">
+                  <Calendar size={25} />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-bold text-white sm:text-3xl">Requests</h1>
+                  <p className="mt-1 text-sm text-gray-400 sm:text-base">Manage hosted events and track your applications.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/myhost')}
+                className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#FFD700] px-4 text-sm font-semibold text-black transition hover:bg-[#ffe13d]"
+              >
+                <Plus size={18} />
+                New event
+              </button>
+            </header>
 
-            {/* Tab Buttons - Top */}
-            <div className="mb-8 flex items-center gap-3">
+            <div className="mb-6 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-[#151a22] p-1">
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.key;
                 return (
                   <button
                     key={tab.key}
+                    type="button"
                     onClick={() => setActiveTab(tab.key)}
-                    className="flex-1 rounded-3xl border px-5 py-4 text-left transition-all"
-                    style={{
-                      background: isActive ? 'rgba(245, 158, 11, 0.14)' : 'rgba(255,255,255,0.05)',
-                      color: isActive ? '#fff' : '#d1d5db',
-                      border: `1px solid ${isActive ? 'rgba(245, 158, 11, 0.28)' : 'rgba(255,255,255,0.08)'}`,
-                    }}
+                    aria-pressed={isActive}
+                    className={`whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${
+                      isActive ? 'bg-[#FFD700] text-black' : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                    }`}
                   >
-                    <p className="text-sm font-semibold">{tab.label}</p>
-                    <p className="mt-1 text-xs text-gray-400">{tab.description}</p>
+                    {tab.label}
                   </button>
                 );
               })}
             </div>
 
-            <div className="mb-8 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('Applications')}
-                className={`rounded-full border px-4 py-2 text-sm font-semibold transition-all ${
-                  activeTab === 'Applications'
-                    ? 'border-[#F59E0B]/30 bg-[#F59E0B]/15 text-[#FBBF24]'
-                    : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'
-                }`}
-              >
-                Sent
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('Hosted')}
-                className={`rounded-full border px-4 py-2 text-sm font-semibold transition-all ${
-                  activeTab === 'Hosted'
-                    ? 'border-[#F59E0B]/30 bg-[#F59E0B]/15 text-[#FBBF24]'
-                    : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'
-                }`}
-              >
-                Received
-              </button>
-            </div>
-
             {/* Stats Row - Only show for Hosted tab */}
             {activeTab === 'Hosted' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
-              <div className="bg-[#1A1A21] border border-white/5 rounded-2xl p-5 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-[#F59E0B]/10 flex items-center justify-center">
-                  <Calendar className="text-[#F59E0B]" size={20} />
+            <div className="mb-8 grid grid-cols-1 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/5 bg-[#141920] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="flex items-center gap-3 p-4 sm:p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFD700]/10 text-[#FFD700]">
+                  <Calendar size={19} />
                 </div>
                 <div>
-                  <p className="text-sm text-gray-400">Active events</p>
-                  <p className="text-xl font-bold text-white">{activeRequests.length}</p>
+                  <p className="text-xs text-gray-400">Active events</p>
+                  <p className="mt-0.5 text-xl font-bold text-white">{activeRequests.length}</p>
                 </div>
               </div>
-              <div className="bg-[#1A1A21] border border-white/5 rounded-2xl p-5 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-[#4ECDC4]/10 flex items-center justify-center">
-                  <Users className="text-[#4ECDC4]" size={20} />
+              <div className="flex items-center gap-3 p-4 sm:p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-400/10 text-teal-300">
+                  <Users size={19} />
                 </div>
                 <div>
-                  <p className="text-sm text-gray-400">Total interested</p>
-                  <p className="text-xl font-bold text-white">{activeRequests.reduce((sum, e) => sum + (e.applications?.length || 0), 0)}</p>
+                  <p className="text-xs text-gray-400">People interested</p>
+                  <p className="mt-0.5 text-xl font-bold text-white">{activeRequests.reduce((sum, event) => sum + (event.applications?.length || 0), 0)}</p>
                 </div>
               </div>
-              <div className="bg-[#1A1A21] border border-white/5 rounded-2xl p-5 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-[#FB7185]/10 flex items-center justify-center">
-                  <CheckCircle2 className="text-[#FB7185]" size={20} />
+              <div className="flex items-center gap-3 p-4 sm:p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-400/10 text-rose-300">
+                  <CheckCircle2 size={19} />
                 </div>
                 <div>
-                  <p className="text-sm text-gray-400">Completed hangouts</p>
-                  <p className="text-xl font-bold text-white">{pastRequests.length}</p>
+                  <p className="text-xs text-gray-400">Completed</p>
+                  <p className="mt-0.5 text-xl font-bold text-white">{pastRequests.length}</p>
                 </div>
               </div>
-              </div>
+            </div>
             )}
 
             {/* Event History Feed - Only show for Hosted tab */}

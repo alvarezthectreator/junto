@@ -120,6 +120,8 @@ export interface Message {
   receiver_id: string;
   content: string;
   message_type: string;
+  media_url?: string | null;
+  is_read?: boolean;
   sender_display_name?: string;
   sender_profile_id?: string;
   sender_avatar_image?: string | null;
@@ -137,6 +139,7 @@ export interface Conversation {
   display_name?: string;
   profile_id?: string;
   avatar_image?: string | null;
+  unread_count?: number;
 }
 
 export interface Notification {
@@ -1347,7 +1350,8 @@ export async function sendMessage(
   conversationId: string | null,
   recipientId: string,
   content: string,
-  messageType: string = 'text'
+  messageType: string = 'text',
+  mediaUrl?: string
 ): Promise<Message> {
   const senderId =
     getUserId() ||
@@ -1366,6 +1370,7 @@ export async function sendMessage(
     receiver_id: recipientId,
     content,
     message_type: messageType,
+    media_url: mediaUrl,
   });
 
   return response.message || response;

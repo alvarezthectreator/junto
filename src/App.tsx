@@ -998,10 +998,12 @@ export function App() {
           onClearSelectedUser={() => setSelectedUser(null)}
         />
 
-        <main className="flex-1 ml-0 md:ml-64">
-          <div className="max-w-5xl mx-auto px-4 py-4 pb-28 md:px-8 md:py-8 md:pb-32">
+        <main className="flex-1 ml-0">
+          <div className={activeNav === 'Messages'
+            ? 'mx-auto flex h-[calc(100dvh-var(--bottom-nav-clearance))] w-full max-w-[1440px] flex-col overflow-hidden px-3 pt-3 md:h-[calc(100dvh-32px)] md:px-6 md:py-4'
+            : 'max-w-5xl mx-auto px-4 py-4 pb-28 md:px-8 md:py-8 md:pb-32'}>
             {/* Top Header with Action Buttons */}
-            <header className="relative mb-8 flex items-start justify-between gap-3">
+            <header className={`relative mb-8 flex items-start justify-between gap-3 ${activeNav === 'Messages' ? 'hidden' : ''}`}>
               <div className="flex items-end gap-2">
                 <button 
                   onClick={() => {

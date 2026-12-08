@@ -43,6 +43,11 @@ function normalizeUrl(value: EnvValue, fallback: string): string {
 
 function deriveWebSocketUrl(apiBaseUrl: string): string | undefined {
   try {
+    if (import.meta.env.DEV && apiBaseUrl.startsWith('/') && typeof window !== 'undefined') {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${protocol}//${window.location.hostname}:5000`;
+    }
+
     const resolved = new URL(apiBaseUrl, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
     const protocol = resolved.protocol === 'https:' ? 'wss:' : 'ws:';
     const apiPath = resolved.pathname.replace(/\/+$/, '');

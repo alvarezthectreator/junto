@@ -19,7 +19,7 @@ export function OTPSignup({ onSuccess, onBack }: {
 
   // Load pending signup data on mount
   useEffect(() => {
-    const pending = sessionStorage.getItem('pendingSignup');
+    const pending = sessionStorage.getItem('pendingGoogleSignup') || sessionStorage.getItem('pendingSignup');
     if (pending) {
       const data = JSON.parse(pending);
       setSignupData(data);
@@ -112,6 +112,23 @@ export function OTPSignup({ onSuccess, onBack }: {
     setLoading(true);
     try {
       const response = await API.verifyOTP(email, code);
+
+      if (signupData?.googleCredential) {
+        const googleResponse = await API.signupWithGoogle(signupData.googleCredential, {
+          dateOfBirth: signupData.dateOfBirth,
+          gender: signupData.gender,
+          country: signupData.country,
+        });
+        if (!googleResponse.user || !googleResponse.session_token) {
+          throw new Error('Google registration could not be completed. Please try again.');
+        }
+        setSuccess('✓ Email verified! Logging you in...');
+        sessionStorage.removeItem('pendingGoogleSignup');
+        setTimeout(() => {
+          onSuccess(googleResponse.session_token!, googleResponse.user);
+        }, 1000);
+        return;
+      }
       
       // If there's signup data, create account with that data
       if (signupData) {
@@ -178,15 +195,21 @@ export function OTPSignup({ onSuccess, onBack }: {
     return value.replace(/\D/g, '').slice(0, 6);
   };
 
+  const handleBack = () => {
+    sessionStorage.removeItem('pendingGoogleSignup');
+    sessionStorage.removeItem('pendingSignup');
+    onBack();
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0F0F13] via-[#1a1a22] to-[#0F0F13] text-white flex flex-col items-center justify-center p-4">
+    <div className="otp-legacy-shell min-h-screen text-white flex flex-col items-center justify-center p-4">
       {/* Background effect */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-20 right-10 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl opacity-50" />
         <div className="absolute bottom-20 left-10 w-96 h-96 bg-amber-500/5 rounded-full blur-3xl opacity-30" />
       </div>
 
-      <div className="relative z-10 w-full max-w-md">
+      <div className="otp-legacy-panel relative z-10 w-full max-w-md">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -195,7 +218,7 @@ export function OTPSignup({ onSuccess, onBack }: {
           className="mb-8"
         >
           <button
-            onClick={onBack}
+            onClick={handleBack}
             className="mb-6 flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors"
           >
             <ArrowLeft size={20} />
@@ -338,6 +361,66 @@ export function OTPSignup({ onSuccess, onBack }: {
           By signing up, you agree to our Terms & Privacy Policy
         </p>
       </div>
+
+      <style>{`
+        .otp-legacy-shell {
+          min-height: 100vh;
+          background:
+            radial-gradient(circle at 78% 14%, rgba(247,196,79,.10), transparent 24%),
+            radial-gradient(circle at 16% 86%, rgba(78,116,184,.12), transparent 28%),
+            linear-gradient(145deg, #08142a 0%, #101d38 58%, #091426 100%);
+        }
+        .otp-legacy-panel {
+          min-height: min(680px, calc(100vh - 48px));
+          display: flex;
+          flex-direction: column;
+          border: 1px solid rgba(176,194,225,.10);
+          border-radius: 20px;
+          padding: 28px;
+          background: rgba(12,23,44,.92);
+          box-shadow: 0 24px 70px rgba(2,8,20,.55);
+          backdrop-filter: blur(20px);
+        }
+        .otp-legacy-panel h1 {
+          color: #fff;
+          background: none !important;
+          -webkit-text-fill-color: #fff !important;
+          font-size: clamp(30px, 7vw, 38px);
+          line-height: 1.08;
+        }
+        .otp-legacy-panel form {
+          background: transparent !important;
+          border: 0 !important;
+          padding: 0 !important;
+          backdrop-filter: none !important;
+          flex: 1;
+        }
+        .otp-legacy-panel input {
+          border-radius: 12px !important;
+          background: rgba(5,12,28,.72) !important;
+          border-color: rgba(176,194,225,.14) !important;
+        }
+        .otp-legacy-panel input:focus {
+          border-color: #f7c44f !important;
+          box-shadow: 0 0 0 3px rgba(247,196,79,.08) !important;
+        }
+        .otp-legacy-panel button[type='submit'] {
+          border-radius: 999px !important;
+          min-height: 52px;
+          background: linear-gradient(135deg,#f7d56f,#f7bd32) !important;
+          color: #111827 !important;
+          box-shadow: 0 14px 34px rgba(247,196,79,.16);
+          transition: transform .18s ease, box-shadow .18s ease;
+        }
+        .otp-legacy-panel button[type='submit']:hover:not(:disabled) {
+          transform: translateY(-2px);
+          box-shadow: 0 18px 40px rgba(247,196,79,.24);
+        }
+        @media (max-width:560px) {
+          .otp-legacy-shell { align-items:flex-start !important; padding:18px 16px 12px !important; }
+          .otp-legacy-panel { min-height:calc(100vh - 30px); padding:22px 18px; border-radius:18px; }
+        }
+      `}</style>
     </div>
   );
 }

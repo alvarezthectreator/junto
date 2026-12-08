@@ -58,7 +58,7 @@ function resolveNotificationsWebSocketUrl() {
 
 interface NotificationItem {
   id: string;
-  type: 'interest' | 'message' | 'application' | 'system' | 'event';
+  type: 'interest' | 'message' | 'friend_request' | 'application' | 'system' | 'event';
   title: string;
   description: string;
   timestamp: string;
@@ -82,7 +82,7 @@ interface NotificationsProps {
   onCloseSidebar?: () => void;
 }
 
-const NOTIFICATION_FILTERS = ['All', 'Unread', 'Messages', 'Events', 'Applications'] as const;
+const NOTIFICATION_FILTERS = ['All', 'Unread', 'Messages', 'Friend requests', 'Events', 'Applications'] as const;
 
 function getNotificationDayLabel(value: string): string {
   const createdAt = new Date(value);
@@ -126,7 +126,10 @@ function formatTimestamp(value: string): string {
 function getNotificationPresentation(type: string): Pick<NotificationItem, 'icon' | 'color' | 'type' | 'avatar'> {
   switch (type) {
     case 'message':
+    case 'new_message':
       return { type: 'message', icon: <MessageCircle className="w-5 h-5" />, color: 'from-blue-500/20 to-cyan-500/10', avatar: '💬' };
+    case 'friend_request':
+      return { type: 'friend_request', icon: <Users className="w-5 h-5" />, color: 'from-emerald-500/20 to-teal-500/10', avatar: '🤝' };
     case 'event_accepted':
     case 'new_application':
     case 'application':
@@ -148,7 +151,7 @@ export function Notifications({
   onCloseSidebar = () => {},
 }: NotificationsProps) {
   const userId = getUserId();
-  const [activeFilter, setActiveFilter] = useState<'All' | 'Unread' | 'Messages' | 'Events' | 'Applications'>('All');
+  const [activeFilter, setActiveFilter] = useState<'All' | 'Unread' | 'Messages' | 'Friend requests' | 'Events' | 'Applications'>('All');
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -196,6 +199,7 @@ export function Notifications({
     return notifications.filter((notif) => {
       if (activeFilter === 'Unread') return !notif.read;
       if (activeFilter === 'Messages') return notif.type === 'message';
+      if (activeFilter === 'Friend requests') return notif.type === 'friend_request';
       if (activeFilter === 'Events') return notif.type === 'event' || notif.type === 'application';
       if (activeFilter === 'Applications') return notif.type === 'application';
       return true;
@@ -593,7 +597,16 @@ export function Notifications({
                           deleteNotification(notif.id);
                         }
                       }}
-                      onClick={() => (bulkMode ? toggleSelection(notif.id) : markAsRead(notif.id))}
+                      onClick={() => {
+                        if (bulkMode) {
+                          toggleSelection(notif.id);
+                          return;
+                        }
+
+                        void markAsRead(notif.id);
+                        if (notif.type === 'friend_request') onNavigate('nearby');
+                        if (notif.type === 'message') onNavigate('messages');
+                      }}
                     >
                       <div className="flex gap-4 p-4">
                         {/* Icon or Avatar */}

@@ -415,9 +415,13 @@ export async function googleAuth(req, res) {
       await query(
         `UPDATE users
          SET google_sub = ?, email = ?, email_verified = true,
-             avatar_image = COALESCE(avatar_image, ?), updated_at = datetime('now')
+             avatar_image = COALESCE(avatar_image, ?),
+             gender = COALESCE(NULLIF(gender, ''), ?),
+             date_of_birth = COALESCE(date_of_birth, ?),
+             country = COALESCE(NULLIF(country, ''), ?),
+             updated_at = datetime('now')
          WHERE id = ?`,
-        [googleSub, email, googleUser.picture || null, userData.id]
+        [googleSub, email, googleUser.picture || null, gender || null, dateOfBirth || null, country || null, userData.id]
       );
       const refreshed = await query('SELECT * FROM users WHERE id = ?', [userData.id]);
       userData = refreshed.rows[0];

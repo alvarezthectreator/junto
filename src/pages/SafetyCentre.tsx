@@ -825,57 +825,44 @@ export const SafetyCentre: React.FC<SafetyCentreProps> = ({ onNavigate, setActiv
         </motion.div>
       )}
 
-      <main className="mobile-page-main flex-1 ml-0 relative overflow-hidden pb-24">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(250,204,21,0.14),transparent_30%),radial-gradient(circle_at_80%_20%,rgba(245,158,11,0.10),transparent_24%),#0F0F13]" />
+      <main className="mobile-page-main relative ml-0 flex-1 overflow-x-hidden pb-24">
+        <div className="absolute inset-0 bg-[#0F0F13]" />
 
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="relative pb-20"
+          className="relative mx-auto grid w-full max-w-[1440px] gap-y-5 pb-20 lg:grid-cols-[minmax(280px,0.78fr)_minmax(0,1.55fr)] lg:items-start lg:gap-x-6"
         >
-          <section className="border-b border-yellow-500/20 px-6 py-10 md:px-10">
-            <div className="max-w-5xl">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.35em] text-yellow-500/80">
-                Safety Centre
-              </p>
-              <h1 className="max-w-3xl text-4xl font-serif font-bold tracking-tight text-yellow-400 md:text-5xl">
-                Your calm corner for check-ins, alerts, and trusted people.
-              </h1>
-              <p className="mt-4 max-w-2xl text-base text-gray-300 md:text-lg">
-                Built to feel consistent with the rest of Junto: warm, clear, and ready the second
-                you need it.
-              </p>
-
-              <div className="mt-8 grid gap-4 md:grid-cols-4">
-                <TopStat
-                  icon={<ShieldCheck size={18} />}
-                  title="Protection ready"
-                  description="SOS, live profile sharing, and trusted contact support."
-                />
-                <TopStat
-                  icon={<Users size={18} />}
-                  title={`${contacts.length} trusted contacts`}
-                  description="People who receive your alerts and location updates."
-                />
-                <TopStat
-                  icon={<Phone size={18} />}
-                  title={`${blockedUsers.length} blocked users`}
-                  description="People you have removed from your safety circle."
-                />
-                <TopStat
-                  icon={<ShieldCheck size={18} />}
-                  title={`${safetyScore}/100 safety score`}
-                  description="A local trust score based on verification, check-ins, and safety activity."
-                />
+          <section className="px-4 pb-2 pt-6 sm:px-6 sm:pt-8 lg:col-span-2 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#FFD700] text-black">
+                  <ShieldCheck size={23} />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-bold text-white sm:text-3xl">Safety</h1>
+                  <p className="mt-1 text-sm text-gray-400">Trusted contacts, check-ins, and emergency support.</p>
+                </div>
               </div>
+              <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold ${
+                checkInState === 'safe'
+                  ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300'
+                  : checkInState === 'tracking'
+                    ? 'border-amber-500/20 bg-amber-500/10 text-amber-300'
+                    : 'border-white/10 bg-white/[0.04] text-gray-300'
+              }`}>
+                <span className={`h-2 w-2 rounded-full ${checkInState === 'safe' ? 'bg-emerald-400' : checkInState === 'tracking' ? 'bg-amber-400 animate-pulse' : 'bg-gray-500'}`} />
+                {checkInState === 'safe' ? 'Marked safe' : checkInState === 'tracking' ? 'Check-in active' : 'Protection ready'}
+              </span>
             </div>
           </section>
 
-          <section className="px-6 py-8 md:px-10">
+          <section className="px-4 sm:px-6 lg:col-start-1 lg:row-start-2 lg:px-0">
+            <div className="mt-5 grid gap-4">
             {sosActive ? (
-              <div className="rounded-[2rem] border border-red-500/40 bg-gradient-to-r from-red-950/80 via-red-800/60 to-red-950/80 p-6 shadow-2xl shadow-red-950/40">
-                <div className="grid gap-5 lg:grid-cols-[1.5fr_0.9fr] lg:items-center">
+              <div className="rounded-2xl border border-red-500/35 bg-[#251215] p-5 sm:p-6">
+                <div className="grid gap-5">
                   <div className="flex items-start gap-4">
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-500/20 text-red-300">
                       <AlertTriangle size={28} className="animate-pulse" />
@@ -933,64 +920,74 @@ export const SafetyCentre: React.FC<SafetyCentreProps> = ({ onNavigate, setActiv
                 </div>
               </div>
             ) : (
-              <div className="grid gap-5 lg:grid-cols-[1.35fr_0.9fr]">
-                <div className="rounded-[2rem] border border-yellow-500/30 bg-gradient-to-br from-yellow-900/20 via-[#17171d] to-black p-6 shadow-xl shadow-yellow-950/10">
-                  <p className="text-sm font-semibold uppercase tracking-[0.25em] text-yellow-400/80">
-                    Emergency access
-                  </p>
-                  <h2 className="mt-2 text-3xl font-serif font-semibold text-yellow-300">
-                    One tap when the vibe turns wrong.
-                  </h2>
-                  <p className="mt-3 max-w-xl text-sm text-gray-300">
-                    Your SOS instantly shares your live location and identity details with trusted
-                    contacts so someone knows exactly where you are.
-                  </p>
-
+              <div className="grid gap-4">
+                <div className="rounded-2xl border border-red-500/25 bg-[#211316] p-5 sm:p-6">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/15 text-red-300">
+                      <AlertTriangle size={20} />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-red-300">Emergency SOS</p>
+                      <h2 className="mt-1 text-lg font-semibold text-white">Need help now?</h2>
+                      <p className="mt-1 text-sm leading-5 text-gray-400">Alert your trusted contacts with your identity and live location.</p>
+                    </div>
+                  </div>
                   <button
                     onClick={handleSOSActivate}
-                    className="mt-6 w-full rounded-full bg-gradient-to-r from-red-500 via-red-600 to-red-700 px-6 py-5 text-xl font-bold text-white transition hover:scale-[1.01] hover:shadow-lg hover:shadow-red-900/40"
+                    className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-base font-bold text-white transition hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
                   >
-                    SEND SOS
+                    <AlertTriangle size={19} />
+                    Send SOS
                   </button>
-
-                  <p className="mt-3 text-xs text-gray-400">
-                    Includes your profile ID, phone number, and live GPS signal.
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+                    <span>{contacts.length} trusted contacts</span>
+                    <button type="button" onClick={handleEmergencyServicesEscalation} className="font-semibold text-red-200 underline-offset-4 hover:underline">Call 112</button>
+                  </div>
+                  <p className="mt-3 border-t border-white/5 pt-3 text-xs text-gray-500">Shares your profile ID, registered number, and GPS location.</p>
                 </div>
 
-                <div className="rounded-[2rem] border border-amber-500/25 bg-gradient-to-br from-amber-900/15 via-black to-[#121218] p-6">
-                  <h3 className="text-xl font-serif font-semibold text-amber-300">Before you head out</h3>
-                  <div className="mt-5 space-y-4">
-                    {safetyTips.slice(0, 3).map((tip) => (
-                      <div key={tip} className="flex gap-3">
-                        <div className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-yellow-400" />
-                        <p className="text-sm text-gray-300">{tip}</p>
-                      </div>
-                    ))}
+                <div className="grid grid-cols-2 divide-x divide-white/10 overflow-hidden rounded-2xl border border-white/5 bg-[#141920] lg:grid-cols-1 lg:divide-x-0 lg:divide-y">
+                  <div className="p-4 sm:p-5">
+                    <p className="text-xs text-gray-400">Trusted contacts</p>
+                    <p className="mt-1 text-2xl font-bold text-white">{contacts.length}</p>
+                    <button type="button" onClick={() => setActiveTab('contacts')} className="mt-2 text-xs font-semibold text-amber-300 hover:text-amber-200">Manage contacts</button>
+                  </div>
+                  <div className="p-4 sm:p-5">
+                    <p className="text-xs text-gray-400">Safety score</p>
+                    <p className="mt-1 text-2xl font-bold text-white">{safetyScore}<span className="ml-1 text-sm font-medium text-gray-500">/100</span></p>
+                    <p className="mt-2 text-xs text-gray-500">Based on check-ins and trusted contacts</p>
+                  </div>
+                  <div className="col-span-2 border-t border-white/5 p-4 sm:p-5 lg:col-span-1">
+                    <p className="text-xs text-gray-400">Your profile ID</p>
+                    <p className="mt-1 font-mono text-sm font-semibold tracking-wider text-amber-200">{profileId}</p>
                   </div>
                 </div>
               </div>
             )}
-          </section>
-
-          <section className="px-6 md:px-10">
-            <div className="flex flex-wrap rounded-full border border-white/10 bg-white/5 p-1">
-              <button onClick={() => setActiveTab('profile')} className={`${tabButtonClass('profile')} flex-1 sm:flex-none`}>
-                My profile
-              </button>
-              <button onClick={() => setActiveTab('contacts')} className={`${tabButtonClass('contacts')} flex-1 sm:flex-none`}>
-                Contacts
-              </button>
-              <button onClick={() => setActiveTab('history')} className={`${tabButtonClass('history')} flex-1 sm:flex-none`}>
-                History
-              </button>
             </div>
           </section>
 
-          <section className="grid gap-6 px-6 py-8 md:px-10 xl:grid-cols-[1.55fr_0.8fr]">
-            <div className="space-y-6">
+          <section className="grid gap-5 px-4 pb-8 sm:px-6 lg:contents lg:px-8">
+            <div className="min-w-0 space-y-5 rounded-2xl border border-white/5 bg-[#11161d] p-4 sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">Safety workspace</p>
+                  <h2 className="mt-1 text-lg font-semibold text-white">{activeTab === 'profile' ? 'My safety profile' : activeTab === 'contacts' ? 'Trusted contacts' : 'Safety history'}</h2>
+                </div>
+                <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-[#0c1117] p-1">
+                  <button onClick={() => setActiveTab('profile')} aria-pressed={activeTab === 'profile'} className={`${tabButtonClass('profile')} shrink-0`}>
+                    My profile
+                  </button>
+                  <button onClick={() => setActiveTab('contacts')} aria-pressed={activeTab === 'contacts'} className={`${tabButtonClass('contacts')} shrink-0`}>
+                    Contacts
+                  </button>
+                  <button onClick={() => setActiveTab('history')} aria-pressed={activeTab === 'history'} className={`${tabButtonClass('history')} shrink-0`}>
+                    History
+                  </button>
+                </div>
+              </div>
               {activeTab === 'profile' && (
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="grid gap-4 xl:grid-cols-2">
                   <PanelCard
                     eyebrow="Identity"
                     title="Your Junto profile ID"
@@ -999,7 +996,17 @@ export const SafetyCentre: React.FC<SafetyCentreProps> = ({ onNavigate, setActiv
                     <div className="rounded-[1.5rem] border border-yellow-500/20 bg-black/30 p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="break-all text-xl font-bold tracking-[0.2em] text-yellow-300">{profileId}</p>
-                        <button className="rounded-full border border-white/10 bg-white/5 p-3 text-gray-300 transition hover:text-white">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(profileId)
+                              .then(() => setSosMessage('Profile ID copied'))
+                              .catch(() => setSosMessage('Could not copy profile ID'));
+                            window.setTimeout(() => setSosMessage(''), 2200);
+                          }}
+                          aria-label="Copy profile ID"
+                          className="rounded-full border border-white/10 bg-white/5 p-3 text-gray-300 transition hover:text-white"
+                        >
                           <Copy size={18} />
                         </button>
                       </div>
@@ -1398,7 +1405,7 @@ export const SafetyCentre: React.FC<SafetyCentreProps> = ({ onNavigate, setActiv
               )}
             </div>
 
-            <aside className="space-y-6">
+            <aside className="space-y-4 lg:col-start-1 lg:row-start-3">
               <PanelCard
                 eyebrow="Quick reminders"
                 title="A few simple habits"
@@ -1441,16 +1448,11 @@ export const SafetyCentre: React.FC<SafetyCentreProps> = ({ onNavigate, setActiv
                 </div>
               </PanelCard>
 
-              <div className="rounded-[2rem] border border-amber-500/25 bg-gradient-to-br from-amber-900/15 via-black to-[#121218] p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-300/75">
-                  Junto promise
-                </p>
-                <h3 className="mt-2 text-2xl font-serif font-semibold text-amber-200">
-                  Safety tools should feel reassuring, not stressful.
-                </h3>
-                <p className="mt-3 text-sm text-gray-300">
-                  This space keeps the same warm design language as the rest of the app while making urgent actions impossible to miss.
-                </p>
+                <div className="rounded-2xl border border-white/5 bg-[#141920] p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Safety setup</p>
+                  <h3 className="mt-2 text-lg font-semibold text-white">Your circle is ready</h3>
+                  <p className="mt-2 text-sm leading-5 text-gray-400">{verifiedContacts} verified contacts can receive alerts. Keep their details current and use check-ins when you go out.</p>
+                  <button type="button" onClick={() => setActiveTab('contacts')} className="mt-4 text-sm font-semibold text-amber-300 hover:text-amber-200">Review trusted contacts</button>
               </div>
             </aside>
           </section>
@@ -1591,11 +1593,11 @@ function PanelCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[2rem] border border-yellow-500/18 bg-gradient-to-br from-white/[0.04] via-black/40 to-black/70 p-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.24em] text-yellow-400/75">{eyebrow}</p>
-      <h3 className="mt-3 text-2xl font-serif font-semibold text-yellow-300">{title}</h3>
-      <p className="mt-2 max-w-2xl text-sm text-gray-400">{description}</p>
-      <div className="mt-6">{children}</div>
+    <div className="rounded-2xl border border-white/8 bg-[#141920] p-4 sm:p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-400">{eyebrow}</p>
+      <h3 className="mt-1.5 text-lg font-semibold text-white">{title}</h3>
+      <p className="mt-1.5 max-w-2xl text-sm leading-5 text-gray-400">{description}</p>
+      <div className="mt-4">{children}</div>
     </div>
   );
 }

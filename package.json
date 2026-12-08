@@ -14,6 +14,7 @@
     "@types/three": "^0.184.1",
     "@vercel/blob": "^2.9.0",
     "cors": "^2.8.6",
+    "country-state-city": "^3.2.1",
     "dotenv": "^16.6.1",
     "express": "^4.22.3",
     "framer-motion": "^11.5.4",

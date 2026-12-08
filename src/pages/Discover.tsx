@@ -1,14 +1,12 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, Flame, Loader2, Sparkles } from 'lucide-react';
+import { Bookmark, ChevronDown, Loader2, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { EventCard } from '../components/EventCard';
 import { type EventDetailData } from './EventDetail';
 import { discoverEvents, toEventDetail } from '../data/discoverEvents';
 import * as API from '../services/api';
 import { DiscoverSocket } from '../services/discoverSocket';
-import { getExperimentVariant, getFeatureFlag } from '../config/appConfig';
-import { trackEvent } from '../services/analytics';
 import type { DiscoverEventSeed } from '../data/discoverEvents';
 import { dedupeFeedEvents } from '../utils/eventFeed';
 
@@ -36,6 +34,7 @@ type FeedEvent = DiscoverEventSeed & {
 const storedEventsKey = 'junto-created-events';
 const deletedEventsKey = 'junto-deleted-events';
 const savedEventsKey = 'junto-saved-events';
+const likedEventsKey = 'junto-liked-events';
 const fallbackCoverImage = 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=800';
 const cityOptions = ['All cities', 'Lagos', 'Abuja', 'Port Harcourt', 'Ibadan', 'Accra', 'Nairobi'];
 
@@ -230,14 +229,15 @@ function toFeedEventFromSeed(event: DiscoverEventSeed): FeedEvent {
   };
 }
 
-export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, selectedLocation = 'Lagos' }: DiscoverProps) {
+export function Discover({ onOpenEvent, currentUser, selectedLocation = 'Lagos' }: DiscoverProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const [activeFilter, setActiveFilter] = useState('All vibes');
+  const [activeFilter, setActiveFilter] = useState('All plans');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'recent' | 'trending' | 'nearest'>('recent');
+  const [sortBy, setSortBy] = useState<'recent' | 'trending'>('recent');
   const [savedEventIds, setSavedEventIds] = useState<string[]>([]);
+  const [likedEventIds, setLikedEventIds] = useState<string[]>([]);
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [apiEvents, setApiEvents] = useState<API.Event[]>([]);
   const [useBackend, setUseBackend] = useState(true);
@@ -250,14 +250,18 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
   const [applyingEventId, setApplyingEventId] = useState<string | null>(null);
   const cityMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const filters = [
-  'All vibes',
-  'Tonight',
-  'This week',
-  'Open to all',
-  'Females only',
-  'Males only',
-  'Trending 🔥'];
+  const filters = ['All plans', 'Today', 'This week', 'Open to all', 'Women only', 'Men only', 'Trending'];
+  const userLikedEventsKey = `${likedEventsKey}-${currentUser?.id || 'guest'}`;
+
+  useEffect(() => {
+    try {
+      const storedLikes = localStorage.getItem(userLikedEventsKey);
+      const parsedLikes = storedLikes ? JSON.parse(storedLikes) : [];
+      setLikedEventIds(Array.isArray(parsedLikes) ? parsedLikes.map(String) : []);
+    } catch {
+      setLikedEventIds([]);
+    }
+  }, [userLikedEventsKey]);
 
   useEffect(() => {
     const nextCity = selectedLocation || currentUser?.city || 'All cities';
@@ -387,84 +391,69 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Auto-clear filters on every load so all events show immediately
-  useEffect(() => {
-    setSearchTerm('');
-    setActiveFilter('All vibes');
-    setSortBy('recent');
-    setShowSavedOnly(false);
-    setSelectedCity('All cities');
-    setDisplayLimit(12);
-  }, []);
-
   const events = useMemo<FeedEvent[]>(() => {
     const deletedSignatures = readDeletedEventSignatures();
-
     const backendEvents = useBackend
       ? apiEvents.map((event, index) => {
-        const feedEvent = toFeedEventFromApi(event, index);
-        // If this is the current user's event, display as "You"
-        if (event.host_id === currentUser?.id) {
-          feedEvent.userName = resolvePersonName(
-            (currentUser as any)?.display_name,
-            (currentUser as any)?.full_name,
-            currentUser?.name,
-            currentUser?.username,
-          );
-          feedEvent.userInitial = feedEvent.userName.charAt(0).toUpperCase();
-        }
-        return feedEvent;
-      })
+          const feedEvent = toFeedEventFromApi(event, index);
+          if (event.host_id === currentUser?.id) {
+            feedEvent.userName = resolvePersonName(
+              (currentUser as any)?.display_name,
+              (currentUser as any)?.full_name,
+              currentUser?.name,
+              currentUser?.username,
+            );
+            feedEvent.userInitial = feedEvent.userName.charAt(0).toUpperCase();
+          }
+          return feedEvent;
+        })
       : discoverEvents.map(toFeedEventFromSeed);
 
-    const merged = [...backendEvents, ...localEvents];
-    const deduped = dedupeFeedEvents(merged, deletedSignatures);
-
+    const deduped = dedupeFeedEvents([...backendEvents, ...localEvents], deletedSignatures);
     return deduped
-      .filter((event) => !deletedSignatures.has(String(event.id)) && !deletedSignatures.has(normalizeEventSignature(event)))
-      .sort((a, b) => {
+      .filter((event: FeedEvent) => !deletedSignatures.has(String(event.id)) && !deletedSignatures.has(normalizeEventSignature(event)))
+      .sort((a: FeedEvent, b: FeedEvent) => {
         const aExpired = isEventExpired(a.event_date, a.event_time, a.status);
         const bExpired = isEventExpired(b.event_date, b.event_time, b.status);
-        if (aExpired === bExpired) return 0;
-        return aExpired ? 1 : -1;
+        return aExpired === bExpired ? 0 : aExpired ? 1 : -1;
       });
   }, [apiEvents, localEvents, useBackend, currentUser?.id, currentUser?.name, currentUser?.username]);
-  // Filter events based on active filter and search
-  let filteredEvents = events.filter((event: any) => {
-    const matchesFilter = activeFilter === 'All vibes' || 
-      (activeFilter === 'Tonight' && event.event_date?.includes('today')) ||
-      (activeFilter === 'This week' && true) ||
-      (activeFilter === 'Trending 🔥' && event.max_guests && event.max_guests >= 7);
 
-    // NOTE: city filter disabled so all events show regardless of selected city
-    const matchesCity = true;
-
-    const matchesSearch = searchTerm === '' || 
-      event.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      event.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      event.location_city?.toLowerCase().includes(searchTerm.toLowerCase());
-    
+  let filteredEvents = events.filter((event) => {
+    const eventDateTime = parseEventDateTime(event.event_date || event.date, event.event_time);
+    const today = new Date();
+    const matchesToday = eventDateTime
+      ? eventDateTime.toDateString() === today.toDateString()
+      : /today|tonight/i.test(String(event.date || ''));
+    const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    const matchesThisWeek = eventDateTime
+      ? eventDateTime >= weekStart && eventDateTime < weekEnd
+      : /this week/i.test(String(event.date || ''));
+    const audience = String(event.audience || '').toLowerCase();
+    const matchesFilter = activeFilter === 'All plans' ||
+      (activeFilter === 'Today' && matchesToday) ||
+      (activeFilter === 'This week' && matchesThisWeek) ||
+      (activeFilter === 'Open to all' && audience.includes('open')) ||
+      (activeFilter === 'Women only' && (audience.includes('female') || audience.includes('women'))) ||
+      (activeFilter === 'Men only' && (audience.includes('male') || audience.includes('men'))) ||
+      (activeFilter === 'Trending' && Number(event.interestedCount || 0) >= 7);
+    const matchesCity = selectedCity === 'All cities' ||
+      String(event.location_city || event.locationCity || '').toLowerCase() === selectedCity.toLowerCase();
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    const matchesSearch = !normalizedSearch || [event.title, event.userName, event.actionText, event.description, event.location_city]
+      .some((value) => String(value || '').toLowerCase().includes(normalizedSearch));
     const matchesSaved = !showSavedOnly || savedEventIds.includes(event.id);
-    
-    return matchesFilter && matchesSearch && matchesSaved && matchesCity;
+    return matchesFilter && matchesCity && matchesSearch && matchesSaved;
   });
 
-  // Sort events, keeping active events ahead of expired ones
-  filteredEvents = [...filteredEvents].sort((a: any, b: any) => {
+  filteredEvents = [...filteredEvents].sort((a, b) => {
     const aExpired = isEventExpired(a.event_date, a.event_time, a.status);
     const bExpired = isEventExpired(b.event_date, b.event_time, b.status);
-    if (aExpired !== bExpired) {
-      return aExpired ? 1 : -1;
-    }
-
-    if (sortBy === 'trending') {
-      return (b.max_guests || 0) - (a.max_guests || 0);
-    }
-
-    if (sortBy === 'nearest') {
-      return (a.title?.charCodeAt(0) || 0) - (b.title?.charCodeAt(0) || 0);
-    }
-
+    if (aExpired !== bExpired) return aExpired ? 1 : -1;
+    if (sortBy === 'trending') return (b.interestedCount || 0) - (a.interestedCount || 0);
     return 0;
   });
 
@@ -472,26 +461,18 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
     setDisplayLimit(12);
   }, [searchTerm, activeFilter, showSavedOnly, selectedCity, sortBy]);
 
-  const displayedEvents = filteredEvents.length > 0 ? filteredEvents : events;
+  const displayedEvents = filteredEvents;
   const visibleEvents = displayedEvents.slice(0, displayLimit);
 
   useEffect(() => {
-    if (displayedEvents.length <= displayLimit) {
-      return;
-    }
-
+    if (displayedEvents.length <= displayLimit) return;
     const node = loadMoreRef.current;
-    if (!node) {
-      return;
-    }
-
+    if (!node) return;
     const observer = new IntersectionObserver((entries) => {
-      const entry = entries[0];
-      if (entry?.isIntersecting) {
-        setDisplayLimit((prev) => Math.min(prev + 12, displayedEvents.length));
+      if (entries[0]?.isIntersecting) {
+        setDisplayLimit((previous) => Math.min(previous + 12, displayedEvents.length));
       }
     }, { rootMargin: '240px' });
-
     observer.observe(node);
     return () => observer.disconnect();
   }, [displayedEvents.length, displayLimit]);
@@ -564,6 +545,14 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
     openEventDetail(event, index);
   };
 
+  const toggleEventLike = (eventId: string) => {
+    const nextLikedIds = likedEventIds.includes(eventId)
+      ? likedEventIds.filter((id) => id !== eventId)
+      : [...likedEventIds, eventId];
+    setLikedEventIds(nextLikedIds);
+    localStorage.setItem(userLikedEventsKey, JSON.stringify(nextLikedIds));
+  };
+
 
   return (
     <motion.div
@@ -614,220 +603,187 @@ export function Discover({ onNavigate = () => {}, onOpenEvent, currentUser, sele
         </div>
       )}
       
-      {/* Hero Section & Stats */}
-      <div className="flex flex-col gap-6 sm:gap-8 md:gap-0 md:flex-row mb-6 sm:mb-8 items-start md:items-center">
-        <section className="flex-1 w-full md:w-auto">
-          <motion.h2
-            initial={{
-              opacity: 0,
-              y: 20
-            }}
-            animate={{
-              opacity: 1,
-              y: 0
-            }}
-            transition={{
-              duration: 1.2,
-              ease: 'easeOut'
-            }}
-            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-bold mb-3 sm:mb-4 tracking-tight leading-tight">
-            
-            Find someone to go{' '}
-            <span className="italic text-gradient font-normal">out with.</span>
-          </motion.h2>
-          <motion.p
-            initial={{
-              opacity: 0,
-              y: 20
-            }}
-            animate={{
-              opacity: 1,
-              y: 0
-            }}
-            transition={{
-              duration: 1.2,
-              delay: 0.2,
-              ease: 'easeOut'
-            }}
-            className="text-gray-400 text-sm sm:text-base lg:text-lg max-w-md">
-            
-            Post where you're going. Find company. Zero obligations.
-          </motion.p>
-        </section>
-
-      </div>
-
-
-
-      <div className="mb-4 flex items-center justify-between gap-3 relative z-40">
-        <div ref={cityMenuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setShowCityMenu((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#16161C]/90 px-3.5 py-2 text-sm font-medium text-gray-200 shadow-sm backdrop-blur-sm transition-all hover:border-white/20 hover:bg-white/10"
+      <div className="min-h-screen scroll-smooth bg-[#0A1118] px-4 pb-24 pt-6 text-[#EAF1F8] sm:px-6 lg:px-8">
+        <section className="mx-auto max-w-[1040px]">
+          <motion.header
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+            className="mb-6 flex flex-wrap items-end justify-between gap-4"
           >
-            <span className="text-gray-400">City</span>
-            <span className="text-white">{selectedCity}</span>
-            <ChevronDown size={16} className={`transition-transform ${showCityMenu ? 'rotate-180' : ''}`} />
-          </button>
-
-          {showCityMenu && (
-            <div className="absolute left-0 top-full z-[60] mt-2 w-44 overflow-hidden rounded-2xl border border-white/10 bg-[#121218]/95 shadow-[0_16px_50px_rgba(0,0,0,0.45)] backdrop-blur-xl">
-              {cityOptions.map((option) => {
-                const isActive = selectedCity === option;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCity(option);
-                      setShowCityMenu(false);
-                    }}
-                    className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-sm transition-colors ${isActive ? 'bg-white/10 text-white' : 'text-gray-300 hover:bg-white/5 hover:text-white'}`}
-                  >
-                    <span>{option}</span>
-                    {isActive && <span className="text-[#F59E0B]">●</span>}
-                  </button>
-                );
-              })}
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">Find your next plan</p>
+              <h1 className="mt-1 text-3xl font-bold text-white sm:text-4xl">Discover</h1>
+              <p className="mt-2 text-sm text-slate-400">Good plans are better with good company.</p>
             </div>
-          )}
+            <div className="flex items-center gap-2 text-sm text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-sky-400" />
+              {displayedEvents.length} {displayedEvents.length === 1 ? 'plan' : 'plans'}
+            </div>
+          </motion.header>
+
+
+
+        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <label className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#26384B] bg-[#121D29] px-4 py-3 text-slate-400 transition focus-within:border-sky-400/60 focus-within:ring-2 focus-within:ring-sky-400/10">
+            <Search size={18} className="shrink-0 text-sky-300" />
+            <input
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search plans, places, or people"
+              aria-label="Search plans"
+              className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+            />
+            {searchTerm && <button type="button" onClick={() => setSearchTerm('')} className="text-xs text-slate-400 hover:text-white" aria-label="Clear search">Clear</button>}
+          </label>
+
+          <div ref={cityMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setShowCityMenu((previous) => !previous)}
+              className="flex h-full min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-[#26384B] bg-[#121D29] px-4 text-sm font-medium text-slate-200 transition hover:border-sky-400/40 hover:bg-[#172636] sm:min-w-40"
+            >
+              <span className="flex items-center gap-2"><SlidersHorizontal size={16} className="text-sky-300" />{selectedCity}</span>
+              <ChevronDown size={16} className={`transition-transform ${showCityMenu ? 'rotate-180' : ''}`} />
+            </button>
+            {showCityMenu && (
+              <div className="absolute left-0 top-full z-[60] mt-2 w-full min-w-48 overflow-hidden rounded-2xl border border-[#26384B] bg-[#111B26] shadow-[0_18px_48px_rgba(0,0,0,0.45)]">
+                {cityOptions.map((option) => {
+                  const isActive = selectedCity === option;
+                  return (
+                    <button key={option} type="button" onClick={() => { setSelectedCity(option); setShowCityMenu(false); }} className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm transition-colors ${isActive ? 'bg-sky-400/10 text-sky-200' : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'}`}>
+                      <span>{option}</span>
+                      {isActive && <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex min-h-12 items-center rounded-2xl border border-[#26384B] bg-[#121D29] p-1">
+            <label htmlFor="discover-sort" className="sr-only">Sort plans</label>
+            <select id="discover-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value as 'recent' | 'trending')} className="h-10 w-full cursor-pointer rounded-xl bg-transparent px-3 text-sm text-slate-200 outline-none sm:w-36">
+              <option className="bg-[#121D29]" value="recent">Latest</option>
+              <option className="bg-[#121D29]" value="trending">Most interested</option>
+            </select>
+          </div>
         </div>
-      </div>
 
-      {/* Filters */}
-      <div className="mb-6 overflow-x-auto pb-2 -mx-4 sm:-mx-6 md:mx-0 px-4 sm:px-6 md:px-0 relative z-10">
-        <div className="flex items-center gap-2.5 min-w-max">
-          {filters.map((filter) => {
-            const isActive = activeFilter === filter;
-            return (
-              <button
-                key={filter}
-                onClick={() => setActiveFilter(filter)}
-                className={`relative px-4 sm:px-5 py-2.5 rounded-full text-[11px] sm:text-sm font-semibold transition-all duration-200 flex-shrink-0 shadow-sm backdrop-blur-sm ${isActive ? 'text-white' : 'text-gray-300 hover:text-white bg-[#16161C] border border-white/10 hover:border-white/20 hover:bg-white/10'}`}>
-                
-                {isActive &&
-                <motion.div
-                  layoutId="activeFilterBg"
-                  className="absolute inset-0 rounded-full bg-gradient-to-r from-[#F59E0B] via-[#FB923C] to-[#FCD34D] shadow-[0_8px_24px_rgba(245,158,11,0.25)]"
-                  initial={false}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 300,
-                    damping: 30
-                  }} />
-
-                }
-                <span className="relative z-10 whitespace-nowrap">{filter}</span>
-              </button>);
-
-          })}
-        </div>
-      </div>
-
-      {/* Trending Banner */}
-      <div className="mb-8 inline-flex items-center gap-2 bg-gradient-to-r from-[#F59E0B]/10 to-transparent border border-[#F59E0B]/20 rounded-full px-3 sm:px-4 py-2 text-xs sm:text-sm overflow-x-auto max-w-full">
-        <Flame size={14} className="sm:w-4 sm:h-4 text-[#F59E0B] flex-shrink-0" />
-        <p className="text-gray-300 whitespace-nowrap sm:whitespace-normal">
-          <span className="font-medium text-white">{displayedEvents.length}</span> vibes found around you
-        </p>
-      </div>
+        <nav className="mb-5 overflow-x-auto border-b border-[#203142] pb-2" aria-label="Discover filters">
+          <div className="flex min-w-max items-center gap-1.5">
+            {filters.map((filter) => {
+              const isActive = activeFilter === filter;
+              return (
+                <button key={filter} type="button" onClick={() => setActiveFilter(filter)} aria-pressed={isActive} className={`relative rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${isActive ? 'text-sky-200' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
+                  {isActive && <motion.span layoutId="activeFilterBg" className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-sky-300" transition={{ type: 'spring', stiffness: 300, damping: 30 }} />}
+                  <span className="relative z-10 whitespace-nowrap">{filter}</span>
+                </button>
+              );
+            })}
+            <button type="button" aria-pressed={showSavedOnly} onClick={() => setShowSavedOnly((current) => !current)} className={`ml-1 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${showSavedOnly ? 'border-sky-300/30 bg-sky-400/10 text-sky-200' : 'border-[#26384B] text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
+              <Bookmark size={15} className={showSavedOnly ? 'fill-current' : ''} />Saved
+            </button>
+          </div>
+        </nav>
 
       {feedNotice && (
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-xs sm:text-sm text-emerald-300">
+        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-xs text-emerald-200">
           <Sparkles size={14} />
           <span>{feedNotice}</span>
         </div>
       )}
 
-      {/* Feed Grid with Action Buttons */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pb-12">
+      <div className="mx-auto flex max-w-[700px] flex-col gap-5 pb-12">
         {visibleEvents.length > 0 ? (
           visibleEvents.map((event, index) => {
             const actualIndex = events.indexOf(event);
+            const expired = isEventExpired(event.event_date, event.event_time, event.status);
             return (
-              <div key={index} className="relative group">
-  {(() => {
-    const expired = isEventExpired(event.event_date, event.event_time, event.status);
-    return (
-      <>
-        {expired && (
-          <div className="absolute top-3 left-3 z-20 rounded-full bg-black/70 border border-white/10 px-2.5 py-1 text-[10px] font-semibold text-gray-400 backdrop-blur-sm">
-            Ended
-          </div>
-        )}
-        <div className={expired ? 'opacity-50 pointer-events-none' : ''}>
-          <EventCard
-            index={index}
-            userInitial={event.userInitial}
-            userName={event.userName}
-            actionText={event.actionText}
-            emoji={event.emoji}
-            description={event.description}
-            location={event.location_city || event.location || ''}
-            date={event.date}
-            eventTime={event.event_time}
-            audience={event.audience}
-            interestedCount={event.interestedCount}
-            accentColor={event.accentColor}
-            audienceColor={event.audienceColor}
-            coverImage={event.coverImage}
-            isVerified={event.isVerified}
-            reliabilityScore={event.reliabilityScore}
-            averageRating={event.averageRating}
-            reviewCount={event.reviewCount}
-            eventId={event.id}
-            currentUserId={currentUser?.id}
-            onCardClick={() => openEventDetail(event, actualIndex)}
-            onInterested={() => handleInterested(event, actualIndex)}
-            onSaveChange={(saved) => {
-              setSavedEventIds((current) => {
-                const next = saved
-                  ? Array.from(new Set([...current, event.id]))
-                  : current.filter((id) => id !== event.id);
-                localStorage.setItem(savedEventsKey, JSON.stringify(next));
-                return next;
-              });
-            }}
-          />
-        </div>
-      </>
-    );
-  })()}
-</div>
+              <motion.article
+                key={event.id}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: Math.min(index * 0.035, 0.2) }}
+                className={`relative ${expired ? 'opacity-55' : ''}`}
+              >
+                {expired && <span className="absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-[#07111B]/90 px-3 py-1 text-xs font-semibold text-slate-400">Ended</span>}
+                <EventCard
+                  variant="feed"
+                  index={index}
+                  userInitial={event.userInitial}
+                  userName={event.userName}
+                  actionText={event.actionText}
+                  emoji={event.emoji}
+                  description={event.description}
+                  location={event.location_city || ''}
+                  date={event.date}
+                  eventTime={event.event_time}
+                  audience={event.audience}
+                  interestedCount={event.interestedCount}
+                  accentColor={event.accentColor}
+                  audienceColor={event.audienceColor}
+                  coverImage={event.coverImage}
+                  isVerified={event.isVerified}
+                  reliabilityScore={event.reliabilityScore}
+                  averageRating={event.averageRating}
+                  reviewCount={event.reviewCount}
+                  eventId={event.id}
+                  currentUserId={currentUser?.id}
+                  isLiked={likedEventIds.includes(String(event.id))}
+                  isSaved={savedEventIds.includes(String(event.id))}
+                  onLike={() => toggleEventLike(String(event.id))}
+                  onComments={() => openEventDetail(event, actualIndex)}
+                  onCardClick={() => openEventDetail(event, actualIndex)}
+                  onInterested={() => handleInterested(event, actualIndex)}
+                  onSaveChange={(saved) => {
+                    setSavedEventIds((current) => {
+                      const next = saved
+                        ? Array.from(new Set([...current, String(event.id)]))
+                        : current.filter((id) => id !== String(event.id));
+                      localStorage.setItem(savedEventsKey, JSON.stringify(next));
+                      return next;
+                    });
+                  }}
+                />
+              </motion.article>
             );
           })
         ) : (
-          <div className="col-span-1 md:col-span-2 text-center py-12">
-            <p className="text-gray-400 text-lg">No vibes found matching your search or filter.</p>
+          <div className="rounded-3xl border border-[#26384B] bg-[#121D29] px-6 py-14 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-sky-400/10 text-sky-300"><Search size={20} /></div>
+            <p className="mt-4 text-lg font-semibold text-white">No plans match these filters</p>
+            <p className="mt-1 text-sm text-slate-400">Try another city, search, or audience.</p>
             <button
               onClick={() => {
                 setSearchTerm('');
-                setActiveFilter('All vibes');
+                setActiveFilter('All plans');
                 setSortBy('recent');
                 setShowSavedOnly(false);
                 setSelectedCity('All cities');
                 setDisplayLimit(12);
               }}
-              className="mt-4 text-[#F59E0B] hover:text-[#ffd700] font-semibold transition-colors"
+              className="mt-5 rounded-xl border border-sky-300/25 bg-sky-400/10 px-4 py-2.5 text-sm font-semibold text-sky-200 transition-colors hover:bg-sky-400/15"
             >
-              Clear filters →
+              Clear filters
             </button>
           </div>
         )}
       </div>
 
       {/* Load More */}
-      <div className="flex justify-center pb-20">
+      <div className="mx-auto flex max-w-[700px] justify-center pb-12">
         {displayedEvents.length > displayLimit && (
           <button 
             onClick={() => setDisplayLimit(prev => prev + 12)}
-            className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-white/10 text-gray-400 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all group">
+            className="group flex items-center gap-2 rounded-xl border border-[#2B4054] bg-[#121D29] px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-sky-300/40 hover:bg-[#172636] hover:text-white">
             <Loader2 size={16} className="group-hover:animate-spin" />
-            <span className="font-medium text-sm">Load more vibes</span>
+            <span>Load more plans</span>
           </button>
         )}
         <div ref={loadMoreRef} className="h-1 w-full" />
+      </div>
+        </section>
       </div>
     </motion.div>);
 

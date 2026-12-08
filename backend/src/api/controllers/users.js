@@ -314,6 +314,7 @@ export async function updateUserProfile(req, res) {
       bio,
       gender,
       city,
+      country,
       occupation,
       interests,
       avatar_image,
@@ -325,7 +326,7 @@ export async function updateUserProfile(req, res) {
     } = req.body;
 
     // Update user table
-    if (display_name || bio || gender || city || occupation || avatar_image !== undefined || intro_video_url || date_of_birth) {
+    if (display_name || bio || gender || city || country || occupation || avatar_image !== undefined || intro_video_url || date_of_birth) {
       const updates = [];
       const params = [];
       let paramCount = 1;
@@ -348,6 +349,11 @@ export async function updateUserProfile(req, res) {
       if (city) {
         updates.push(`city = $${paramCount}`);
         params.push(city);
+        paramCount++;
+      }
+      if (country) {
+        updates.push(`country = $${paramCount}`);
+        params.push(country);
         paramCount++;
       }
       if (occupation) {

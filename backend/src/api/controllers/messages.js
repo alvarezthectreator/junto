@@ -100,6 +100,10 @@ export async function sendMessage(req, res) {
        RETURNING *`,
       [messageId, conversation_id, senderId, resolvedReceiverId, content, message_type, media_url || null]
     );
+    const savedMessage = result.rows[0] || (await query('SELECT * FROM messages WHERE id = ?', [messageId])).rows[0];
+    if (!savedMessage) {
+      throw new Error('Message was not saved');
+    }
 
     // Update conversation timestamp
     await query(
@@ -109,8 +113,11 @@ export async function sendMessage(req, res) {
 
     // Create notification
     const senderRes = await query('SELECT display_name, username FROM users WHERE id = $1', [senderId]);
+    const senderDisplayName = senderRes.rows[0]
+      ? senderRes.rows[0].display_name || senderRes.rows[0].username || 'Someone'
+      : 'Someone';
+
     if (senderRes.rows.length > 0 && message_type !== 'system') {
-      const senderDisplayName = senderRes.rows[0].display_name || senderRes.rows[0].username || 'Someone';
       await createNotification({
         userId: resolvedReceiverId,
         notificationType: 'new_message',
@@ -127,35 +134,22 @@ export async function sendMessage(req, res) {
         url: `/messages/${conversation_id}`,
       });
 
-      const payload = {
-        conversation_id,
-        message: {
-          ...result.rows[0],
-          sender_display_name: senderDisplayName,
-        },
-      };
-
-      broadcastMessageCreated(payload);
-      broadcastConversationUpdated({
-        conversation_id,
-        last_message_id: messageId,
-        updated_at: new Date().toISOString(),
-      });
-
-      res.status(201).json({
-        message: {
-          ...result.rows[0],
-          sender_display_name: senderDisplayName,
-        }
-      });
-      return;
     }
 
+    const message = {
+      ...savedMessage,
+      sender_display_name: senderDisplayName,
+    };
+    broadcastMessageCreated({ conversation_id, message });
+    broadcastConversationUpdated({
+      conversation_id,
+      last_message_id: messageId,
+      updated_at: new Date().toISOString(),
+      user_ids: [senderId, resolvedReceiverId],
+    });
+
     res.status(201).json({
-      message: {
-        ...result.rows[0],
-        sender_display_name: 'You',
-      }
+      message,
     });
   } catch (error) {
     console.error('Send message error:', error);
@@ -180,7 +174,9 @@ export async function getConversations(req, res) {
     }
 
     const result = await query(
-      `SELECT c.*, 
+            `SELECT c.*,
+              (SELECT COUNT(*) FROM messages m
+               WHERE m.conversation_id = c.id AND m.receiver_id = $1 AND m.is_read = FALSE) AS unread_count,
               CASE WHEN c.user1_id = $1 THEN c.user2_id ELSE c.user1_id END as other_user_id,
               u.display_name, u.profile_id, u.avatar_image
        FROM conversations c
@@ -267,6 +263,7 @@ export async function markAsRead(req, res) {
       read_by: viewerId,
       read_count: result.rows.length,
       updated_at: new Date().toISOString(),
+      user_ids: [conversation.user1_id, conversation.user2_id],
     });
 
     res.json({ updated_messages: result.rows.length });
@@ -329,6 +326,7 @@ export async function deleteMessage(req, res) {
       conversation_id: messageRow.conversation_id,
       last_message_id: latestMessage.rows[0]?.id || null,
       updated_at: new Date().toISOString(),
+      user_ids: [messageRow.sender_id, messageRow.receiver_id],
     });
 
     res.json({ success: true, message: '✅ Message deleted' });

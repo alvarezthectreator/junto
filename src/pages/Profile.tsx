@@ -27,6 +27,7 @@ import React, { useState, useEffect, useRef } from 'react';
     Plus,
     RefreshCcw,
     Settings,
+    Share2,
     ShieldCheck,
     Star,
     Sun,
@@ -55,7 +56,6 @@ import React, { useState, useEffect, useRef } from 'react';
   setCurrentUser?: (user: any) => void;
 }
 
-  const quickTraits = ['Reliable', 'Great communicator', 'Brunch planner', 'Weekend explorer'];
   const DEFAULT_AVATAR =
     "data:image/svg+xml;charset=UTF-8," +
     encodeURIComponent(`
@@ -569,7 +569,7 @@ import React, { useState, useEffect, useRef } from 'react';
       className={`relative overflow-hidden rounded-2xl border p-4 transition-all duration-300 ${
         isLightMode
           ? 'border-amber-900/10 bg-white shadow-[0_8px_30px_rgb(120,53,15,0.04)]'
-          : 'border-white/[0.06] bg-gradient-to-b from-[#16161a] to-[#0f0f12] shadow-xl'
+          : 'border-[#28323E] bg-[#151C25] shadow-none'
       }`}
     >
       <div className="flex items-center justify-between">
@@ -603,7 +603,7 @@ import React, { useState, useEffect, useRef } from 'react';
       className={`relative rounded-3xl border p-5 sm:p-6 lg:p-8 transition-all duration-300 ${
         isLightMode
           ? 'border-amber-900/10 bg-white/90 shadow-[0_20px_50px_rgba(120,53,15,0.05)] backdrop-blur-md'
-          : 'border-white/[0.05] bg-gradient-to-b from-[#141419] to-[#0c0c0f] shadow-2xl backdrop-blur-md'
+          : 'border-[#28323E] bg-[#151C25] shadow-none'
       }`}
     >
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -641,8 +641,7 @@ import React, { useState, useEffect, useRef } from 'react';
   export const Profile: React.FC<ProfileProps> = ({
     selectedUser,
     onNavigate = () => {},
-    isLightMode = false,
-    onToggleLightMode = () => {},
+    isLightMode: appLightMode = false,
     setActiveNav = () => {},
     onCloseSidebar = () => {},
     currentUser,
@@ -651,6 +650,7 @@ import React, { useState, useEffect, useRef } from 'react';
     setCurrentUser,
   }) => {
     const [isEditing, setIsEditing] = useState(false);
+    const [activeProfileTab, setActiveProfileTab] = useState<'details' | 'uploads'>('details');
     const [showMessage, setShowMessage] = useState('');
     const [newInterest, setNewInterest] = useState('');
     const [loading, setLoading] = useState(true);
@@ -881,7 +881,7 @@ import React, { useState, useEffect, useRef } from 'react';
       }
       
       return {
-        name: currentUser?.username || currentUser?.name || initialName,
+        name: currentUser?.display_name || currentUser?.name || currentUser?.username || initialName,
         age: currentUser?.date_of_birth ? getAgeFromDob(currentUser.date_of_birth) : (initialDob ? getAgeFromDob(initialDob) : null),
         dob: currentUser?.date_of_birth || initialDob,
         genderIdentity: currentUser?.gender || initialGender,
@@ -933,6 +933,7 @@ import React, { useState, useEffect, useRef } from 'react';
     const [profileRefreshTick, setProfileRefreshTick] = useState(0);
 
     const isOwnProfile = !selectedUser;
+    const isLightMode = appLightMode && !isOwnProfile;
 
     useEffect(() => {
       if (!currentUser?.id) {
@@ -1002,7 +1003,7 @@ import React, { useState, useEffect, useRef } from 'react';
       if (currentUser && !selectedUser) {
         setProfile(prev => ({
           ...prev,
-          name: currentUser.username || currentUser.name || prev.name,
+          name: currentUser.display_name || currentUser.name || currentUser.username || prev.name,
           profileId: currentUser.profile_id || prev.profileId,
           rating: pickProfileRating(currentUser) ?? prev.rating,
           reviewCount: pickProfileReviewCount(currentUser) ?? prev.reviewCount,
@@ -1043,7 +1044,7 @@ import React, { useState, useEffect, useRef } from 'react';
               0;
             setProfile(prev => ({
               ...prev,
-              name: currentUser?.username || userProfile.username || userProfile.display_name || userProfile.full_name || userProfile.name || prev.name,
+              name: userProfile.display_name || userProfile.full_name || userProfile.name || currentUser?.display_name || currentUser?.username || prev.name,
               age: userProfile.date_of_birth ? getAgeFromDob(userProfile.date_of_birth) : null,
               dob: userProfile.date_of_birth || prev.dob,
               email: resolveEmailAddress(userProfile, currentUser, storedUserSnapshot) || prev.email || '',
@@ -1065,7 +1066,7 @@ import React, { useState, useEffect, useRef } from 'react';
               ),
               photos: serverPhotos.length > 0 ? normalizeGalleryPhotos(serverPhotos.slice(1)) : normalizeGalleryPhotos(Array.isArray(storedUserSnapshot.profile_photos) ? storedUserSnapshot.profile_photos.slice(1) : prev.photos),
               introVideo: userProfile.intro_video_url || currentUser?.intro_video_url || storedUserSnapshot.intro_video_url || prev.introVideo,
-              location: userProfile.location || userProfile.city || prev.location,
+              location: userProfile.location || [userProfile.city, userProfile.country].filter(Boolean).join(', ') || prev.location,
               verificationStatus: getProfileVerificationStatus(userProfile) || getProfileVerificationStatus(currentUser),
               isVerified: getProfileVerificationStatus(userProfile) === 'verified' || getProfileVerificationStatus(currentUser) === 'verified',
               reliabilityScore: calculateReliabilityScore({
@@ -1303,7 +1304,7 @@ import React, { useState, useEffect, useRef } from 'react';
     const displayReviewCount = profile.reviewCount ?? 0;
     const phoneVerified = Boolean(verificationState?.phone?.verified);
     const emailAddress = resolveEmailAddress(profile, currentUser, storedUserSnapshot);
-    const emailVerified = true;
+    const emailVerified = Boolean(verificationState.email?.verified || currentUser?.email_verified || storedUserSnapshot?.email_verified);
     const idVerified = identityVerified;
     const computedReliabilityScore = calculateReliabilityScore(profile);
     const displayReliabilityScore = serverReliabilityScore ?? computedReliabilityScore;
@@ -2047,10 +2048,32 @@ import React, { useState, useEffect, useRef } from 'react';
     };
     // ────────────────────────────────────────────────────────────────────────
 
-    const pageBg = isLightMode ? 'bg-[#FAF8F5] text-[#1E1915]' : 'bg-[#0B0B0E] text-[#F3F4F6]';
+    const handleShareProfile = async () => {
+      const profileUserId = currentUser?.id || selectedUser?.id;
+      if (!profileUserId) {
+        setShowMessage('Profile link is unavailable right now.');
+        return;
+      }
+
+      const profileUrl = `${window.location.origin}/public-profile/${encodeURIComponent(profileUserId)}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: `${profile.name}'s profile`, url: profileUrl });
+        } else {
+          await navigator.clipboard.writeText(profileUrl);
+          setShowMessage('Profile link copied.');
+        }
+      } catch (error) {
+        if ((error as Error)?.name !== 'AbortError') {
+          setShowMessage('Could not share your profile link.');
+        }
+      }
+    };
+
+    const pageBg = isLightMode ? 'bg-[#FAF8F5] text-[#1E1915]' : 'bg-[#080C10] text-[#F4F6F8]';
     const inputStyle = isLightMode
       ? 'border-amber-900/10 bg-amber-50/50 text-amber-950 focus:border-amber-500 focus:bg-white'
-      : 'border-white/[0.08] bg-white/[0.03] text-white focus:border-yellow-500 focus:bg-white/[0.06]';
+      : 'border-[#2A3542] bg-[#101820] text-white focus:border-yellow-500 focus:bg-[#151C25]';
     const verificationStatus = getProfileVerificationStatus(profile);
     const verificationBadgeClass =
       verificationStatus === 'verified'
@@ -2084,12 +2107,10 @@ import React, { useState, useEffect, useRef } from 'react';
             />
           </div>
 
-          <main className="relative ml-0 lg:ml-64 flex-1 overflow-x-hidden min-h-screen pb-24">
-            <div className="absolute top-0 right-0 -z-10 h-[500px] w-[500px] rounded-full bg-yellow-500/[0.03] blur-[120px] pointer-events-none" />
-            <div className="absolute top-[300px] left-0 -z-10 h-[400px] w-[400px] rounded-full bg-amber-600/[0.02] blur-[100px] pointer-events-none" />
+          <main className="relative ml-0 flex-1 overflow-x-hidden min-h-screen pb-24">
 
             {/* ── Header ── */}
-            <header className={`border-b px-6 py-6 sm:px-10 flex flex-wrap items-center justify-between gap-6 ${isLightMode ? 'border-amber-900/5 bg-white/40' : 'border-white/[0.04] bg-[#0B0B0E]/40'} backdrop-blur-md sticky top-0 z-40`}>
+            <header className={`border-b px-6 py-6 sm:px-10 flex flex-wrap items-center justify-between gap-6 ${isLightMode ? 'border-amber-900/5 bg-white/40' : 'border-[#202B36] bg-[#080C10]/95'} backdrop-blur-md sticky top-0 z-40`}>
               <div>
                 <span className={`text-[11px] font-bold uppercase tracking-[0.25em] ${isLightMode ? 'text-amber-800/70' : 'text-yellow-500/80'}`}>
                   Public Profile
@@ -2143,7 +2164,7 @@ import React, { useState, useEffect, useRef } from 'react';
 
             <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-10 py-8 space-y-8">
               {/* Profile card */}
-              <div className={`overflow-hidden rounded-3xl border ${isLightMode ? 'border-amber-900/10 bg-white shadow-[0_30px_70px_rgba(120,53,15,0.04)]' : 'border-white/[0.05] bg-gradient-to-b from-[#131317] to-[#0A0A0D] shadow-2xl'}`}>
+                <div className={`overflow-hidden rounded-3xl border ${isLightMode ? 'border-amber-900/10 bg-white shadow-[0_30px_70px_rgba(120,53,15,0.04)]' : 'border-[#28323E] bg-[#151C25] shadow-none'}`}>
                 <div className={`relative h-40 sm:h-52 w-full overflow-hidden ${isLightMode ? 'bg-gradient-to-br from-amber-100 to-amber-200/40' : 'bg-gradient-to-br from-[#1F1C18] via-[#141419] to-[#0B0B0E]'}`}>
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.12),transparent_60%)]" />
                 </div>
@@ -2151,7 +2172,7 @@ import React, { useState, useEffect, useRef } from 'react';
                 <div className="relative px-6 pb-6 sm:pb-8">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 -mt-16 sm:-mt-20 mb-6">
                     <div className="relative inline-block">
-                      <div className={`h-28 w-28 sm:h-36 sm:w-36 overflow-hidden rounded-2xl border-[4px] shadow-2xl ${isLightMode ? 'border-[#FAF8F5] bg-white' : 'border-[#0B0B0E] bg-[#141419]'}`}>
+                      <div className={`h-28 w-28 sm:h-36 sm:w-36 overflow-hidden rounded-2xl border-[4px] shadow-2xl ${isLightMode ? 'border-[#FAF8F5] bg-white' : 'border-[#080C10] bg-[#151C25]'}`}>
                         <img
                           src={getAvatarSrc(profile.avatarImage)}
                           alt={profile.name}
@@ -2570,9 +2591,7 @@ import React, { useState, useEffect, useRef } from 'react';
           />
         </div>
 
-        <main className="relative ml-0 lg:ml-64 flex-1 overflow-x-hidden min-h-screen pb-24">
-          <div className="absolute top-0 right-0 -z-10 h-[500px] w-[500px] rounded-full bg-yellow-500/[0.03] blur-[120px] pointer-events-none" />
-          <div className="absolute top-[300px] left-0 -z-10 h-[400px] w-[400px] rounded-full bg-amber-600/[0.02] blur-[100px] pointer-events-none" />
+        <main className="relative ml-0 flex-1 overflow-x-hidden min-h-screen pb-24">
 
           <AnimatePresence>
             {showMessage && (
@@ -2588,114 +2607,38 @@ import React, { useState, useEffect, useRef } from 'react';
             )}
           </AnimatePresence>
 
-          <header className={`border-b px-6 py-6 sm:px-10 flex flex-wrap items-center justify-between gap-6 ${isLightMode ? 'border-amber-900/5 bg-white/40' : 'border-white/[0.04] bg-[#0B0B0E]/40'} backdrop-blur-md sticky top-0 z-40`}>
+          <header className={`border-b px-6 py-6 sm:px-10 flex flex-wrap items-center justify-between gap-6 ${isLightMode ? 'border-amber-900/5 bg-white/40' : 'border-[#202B36] bg-[#080C10]/95'} backdrop-blur-md sticky top-0 z-40`}>
             <div>
-              <span className={`text-[11px] font-bold uppercase tracking-[0.25em] ${isLightMode ? 'text-amber-800/70' : 'text-yellow-500/80'}`}>
-                Account Settings
-              </span>
-              <h1 className={`text-xl font-bold tracking-tight mt-0.5 ${isLightMode ? 'text-amber-950' : 'text-white'}`}>
-                {isOwnProfile ? 'Your Dashboard Profile' : `${profile.name}'s Profile`}
+              <h1 className={`text-xl font-bold tracking-tight ${isLightMode ? 'text-amber-950' : 'text-white'}`}>
+                Profile
               </h1>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              {isOwnProfile ? (
-                <>
-                  <motion.button
-                    whileTap={{ scale: 0.96 }}
-                    onClick={onToggleLightMode}
-                    className={`flex h-10 items-center gap-2 rounded-xl border px-4 text-xs font-semibold tracking-wide transition-all ${
-                      isLightMode 
-                        ? 'border-amber-900/10 bg-white hover:bg-amber-50 text-amber-950' 
-                        : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] text-gray-200'
-                    }`}
-                  >
-                    {isLightMode ? <Moon size={14} /> : <Sun size={14} />}
-                    <span className="hidden sm:inline">{isLightMode ? 'Dark Theme' : 'Light Theme'}</span>
-                  </motion.button>
-
-                  <motion.button 
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => onNavigate?.('settings')}
-                    className={`h-10 w-10 flex items-center justify-center rounded-xl border transition-all ${
-                      isLightMode ? 'border-amber-900/10 bg-white text-amber-950' : 'border-white/[0.08] bg-white/[0.03] text-gray-200'
-                    }`}
-                  >
-                    <Settings size={15} />
-                  </motion.button>
-
-                  <motion.button
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => {
-                      if (isSavingProfile) return;
-                      if (isEditing) {
-                        void handleSaveProfile();
-                        return;
-                      }
-                      setIsEditing(true);
-                    }}
-                    disabled={isSavingProfile}
-                    className="h-10 flex items-center gap-2 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 px-5 text-xs font-bold text-black shadow-lg shadow-yellow-500/10 hover:brightness-105 transition-all"
-                  >
-                    {isSavingProfile ? (
-                      <>
-                        <Loader size={13} className="animate-spin" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Edit2 size={13} />
-                        <span>{isEditing ? 'Save Changes' : 'Edit Profile'}</span>
-                      </>
-                    )}
-                  </motion.button>
-
-                  {isEditing && (
-                    <motion.button
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setShowDeleteConfirm(true)}
-                      className="h-10 flex items-center gap-2 rounded-xl bg-red-600/20 border border-red-500/30 px-5 text-xs font-bold text-red-500 hover:bg-red-600/30 transition-all"
-                    >
-                      <Trash2 size={13} />
-                      <span>Delete Account</span>
-                    </motion.button>
-                  )}
-                </>
-              ) : (
-                <motion.button
-                  whileTap={{ scale: 0.96 }}
-                  className="h-10 flex items-center gap-2 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 px-5 text-xs font-bold text-black shadow-lg shadow-yellow-500/10 hover:brightness-105 transition-all"
-                >
-                  <MessageCircle size={14} />
-                  <span>Message</span>
-                </motion.button>
-              )}
+            <div className="flex items-center gap-2">
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                onClick={() => onNavigate?.('settings')}
+                aria-label="Settings"
+                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-all ${
+                  isLightMode ? 'border-amber-900/10 bg-white text-amber-950' : 'border-[#29333F] bg-[#1C2530] text-gray-200'
+                }`}
+              >
+                <Settings size={17} />
+              </motion.button>
             </div>
           </header>
 
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-8 grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-8">
+          <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 sm:px-8 lg:px-12">
             <div className="space-y-8 min-w-0">
               
               {/* Profile billboard */}
               <div className={`relative overflow-hidden rounded-3xl border transition-all duration-300 ${
                 isLightMode 
                   ? 'border-amber-900/10 bg-white shadow-[0_30px_70px_rgba(120,53,15,0.04)]' 
-                  : 'border-white/[0.05] bg-gradient-to-b from-[#131317] to-[#0A0A0D] shadow-2xl'
+                  : 'border-[#28323E] bg-[#151C25] shadow-none'
               }`}>
-                <div className={`relative h-40 sm:h-48 md:h-52 w-full overflow-hidden ${
-                  isLightMode 
-                    ? 'bg-gradient-to-br from-amber-100 to-amber-200/40' 
-                    : 'bg-gradient-to-br from-[#1F1C18] via-[#141419] to-[#0B0B0E]'
-                }`}>
-                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.12),transparent_60%)]" />
-                  <div className="absolute bottom-4 right-6 hidden sm:flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md">
-                    <Globe size={12} className="text-yellow-400" />
-                    <span>Publicly visible profile</span>
-                  </div>
-                </div>
-
-                <div className="relative px-6 pb-6 sm:pb-8">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 -mt-16 sm:-mt-20 mb-6">
+                <div className="relative p-6 sm:p-8">
+                  <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-[9rem_minmax(0,1fr)] lg:gap-10">
                     <div className="relative inline-block group">
                       {isEditing && (
                         <button
@@ -2704,22 +2647,29 @@ import React, { useState, useEffect, useRef } from 'react';
                           className={`mb-3 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
                             isLightMode
                               ? 'border-amber-900/10 bg-amber-50 text-amber-950 hover:bg-amber-100'
-                              : 'border-white/[0.08] bg-white/[0.04] text-white hover:bg-white/[0.08]'
+                              : 'border-[#29333F] bg-[#1C2530] text-white hover:bg-[#232E3A]'
                           }`}
                         >
                           <Camera size={14} />
                           Upload profile picture
                         </button>
                       )}
-                      <div className={`h-28 w-28 sm:h-36 sm:w-36 overflow-hidden rounded-2xl border-[4px] shadow-2xl transition-transform duration-300 group-hover:scale-[1.01] ${
-                        isLightMode ? 'border-[#FAF8F5] bg-white' : 'border-[#0B0B0E] bg-[#141419]'
+                      <button
+                        type="button"
+                        onClick={() => openMediaViewer([
+                          { type: 'image', src: profile.avatarImage, label: `${profile.name} profile photo` },
+                          ...galleryMediaItems,
+                        ], 0)}
+                        aria-label="View profile photo"
+                        className={`h-28 w-28 sm:h-36 sm:w-36 overflow-hidden rounded-full border-[4px] shadow-2xl transition-transform duration-300 group-hover:scale-[1.01] ${
+                        isLightMode ? 'border-[#FAF8F5] bg-white' : 'border-[#080C10] bg-[#151C25]'
                       }`}>
                         <img
                           src={getAvatarSrc(profile.avatarImage)}
                           alt={profile.name}
                           className="h-full w-full object-cover"
                         />
-                      </div>
+                      </button>
                       {isEditing && (
                         <motion.button
                           whileHover={{ scale: 1.05 }}
@@ -2731,8 +2681,6 @@ import React, { useState, useEffect, useRef } from 'react';
                         </motion.button>
                       )}
                     </div>
-                  </div>
-
                   <div className="max-w-2xl">
                     {profileValidationError && (
                       <div className="mb-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
@@ -2798,41 +2746,162 @@ import React, { useState, useEffect, useRef } from 'react';
                           </div>
                         </div>
 
+                        {currentUser?.username && (
+                          <p className="mt-1 text-sm text-gray-400">@{currentUser.username}</p>
+                        )}
+
                         <div className="mt-2 flex items-center gap-2 text-sm font-medium opacity-70">
                           <MapPin size={14} className="text-yellow-500" />
                           <span>{getLocationFlag(profile.location)} {profile.location}</span>
                         </div>
 
-                        <p className={`mt-4 text-sm leading-relaxed ${isLightMode ? 'text-amber-900/80' : 'text-gray-300'}`}>
-                          {profile.bio}
-                        </p>
+                        {profile.bio ? (
+                          <p className={`mt-4 text-sm leading-relaxed ${isLightMode ? 'text-amber-900/80' : 'text-gray-300'}`}>
+                            {profile.bio}
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setIsEditing(true)}
+                            className={`mt-4 rounded-full px-4 py-2 text-sm transition-colors ${isLightMode ? 'bg-amber-100 text-amber-950 hover:bg-amber-200' : 'bg-[#1b222c] text-gray-300 hover:bg-[#242d39]'}`}
+                          >
+                            Add a short bio
+                          </button>
+                        )}
                       </div>
                     )}
+
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => {
+                          if (isSavingProfile) return;
+                          if (isEditing) {
+                            void handleSaveProfile();
+                            return;
+                          }
+                          setIsEditing(true);
+                        }}
+                        disabled={isSavingProfile}
+                        className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-yellow-400 px-6 text-sm font-bold text-black transition hover:bg-yellow-300 disabled:opacity-60 sm:flex-none sm:min-w-48"
+                      >
+                        {isSavingProfile ? <Loader size={16} className="animate-spin" /> : <Edit2 size={16} />}
+                        <span>{isSavingProfile ? 'Saving...' : isEditing ? 'Save profile' : 'Edit profile'}</span>
+                      </motion.button>
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => void handleShareProfile()}
+                        className={`flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full border px-6 text-sm font-semibold transition sm:flex-none sm:min-w-48 ${
+                          isLightMode ? 'border-amber-900/15 bg-white text-amber-950 hover:bg-amber-50' : 'border-[#34404D] bg-transparent text-white hover:bg-[#1C2530]'
+                        }`}
+                      >
+                        <Share2 size={16} />
+                        <span>Share link</span>
+                      </motion.button>
+                      {isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => setShowDeleteConfirm(true)}
+                          className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-red-500/30 px-5 text-sm font-semibold text-red-400 transition hover:bg-red-500/10"
+                        >
+                          <Trash2 size={15} />
+                          <span>Delete account</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className={`mt-6 flex flex-wrap gap-2 border-t pt-5 ${isLightMode ? 'border-amber-900/5' : 'border-white/[0.04]'}`}>
-                    {quickTraits.map((trait) => (
+                  </div>
+
+                  {profile.interests.length > 0 && (
+                    <div className={`mt-6 flex flex-wrap gap-2 border-t pt-5 ${isLightMode ? 'border-amber-900/5' : 'border-[#29333F]'}`}>
+                    {profile.interests.map((trait) => (
                       <span
                         key={trait}
                         className={`rounded-xl border px-3 py-1.5 text-xs font-semibold tracking-wide ${
                           isLightMode
                             ? 'border-amber-900/5 bg-amber-50 text-amber-950'
-                            : 'border-white/[0.05] bg-white/[0.02] text-gray-300'
+                            : 'border-[#29333F] bg-[#1C2530] text-gray-200'
                         }`}
                       >
                         {trait}
                       </span>
                     ))}
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <StatCard value={stats.hosted} label="Events Hosted" icon={<Award size={16} />} isLightMode={isLightMode} />
-                <StatCard value={`★ ${displayRating}`} label={`${displayReviewCount} reviews`} icon={<Star size={16} />} isLightMode={isLightMode} />
-                <StatCard value={`${displayReliabilityScore}%`} label={serverReliabilityScore !== null ? 'Server-backed reliability' : 'Estimated reliability'} icon={<ShieldCheck size={16} />} isLightMode={isLightMode} />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className={`min-h-32 rounded-3xl border p-5 text-left transition-colors ${isLightMode ? 'border-amber-900/10 bg-white hover:bg-amber-50' : 'border-[#28323E] bg-[#151C25] hover:bg-[#1C2530]'}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-200 text-emerald-950"><Award size={20} /></span>
+                    <span className="text-lg font-bold tabular-nums">{profileCompletionProgress}%</span>
+                  </div>
+                  <p className="mt-4 font-bold">Profile progress</p>
+                  <div className={`mt-2 h-2 overflow-hidden rounded-full ${isLightMode ? 'bg-amber-900/10' : 'bg-black/30'}`}>
+                    <div className="h-full rounded-full bg-emerald-300 transition-[width]" style={{ width: `${profileCompletionProgress}%` }} />
+                  </div>
+                  <p className="mt-2 text-sm opacity-60">{profileCompletionProgress >= 80 ? 'Looking complete' : 'Add details to strengthen your profile'}</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('requests')}
+                  className={`min-h-32 rounded-3xl border p-5 text-left transition-colors ${isLightMode ? 'border-amber-900/10 bg-white hover:bg-amber-50' : 'border-[#28323E] bg-[#151C25] hover:bg-[#1C2530]'}`}
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black"><Calendar size={20} /></span>
+                  <p className="mt-4 text-2xl font-bold tabular-nums">{stats.hosted}</p>
+                  <p className="font-bold">Events hosted</p>
+                  <p className="mt-1 text-sm opacity-60">★ {displayRating} · {displayReviewCount} reviews</p>
+                </button>
+
+                <div className={`min-h-32 rounded-3xl border p-5 ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-[#28323E] bg-[#151C25]'}`}>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-500 text-white"><ShieldCheck size={20} /></span>
+                  <p className="mt-4 text-2xl font-bold tabular-nums">{displayReliabilityScore}%</p>
+                  <p className="font-bold">Reliability</p>
+                  <p className="mt-1 text-sm opacity-60">{verificationLabel} profile</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveProfileTab('uploads')}
+                  className={`min-h-32 rounded-3xl border p-5 text-left transition-colors ${isLightMode ? 'border-amber-900/10 bg-white hover:bg-amber-50' : 'border-[#28323E] bg-[#151C25] hover:bg-[#1C2530]'}`}
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-500 text-white"><Camera size={20} /></span>
+                  <p className="mt-4 text-2xl font-bold tabular-nums">{galleryMediaItems.length + (isDefaultAvatar(profile.avatarImage) ? 0 : 1)}</p>
+                  <p className="font-bold">Photos & video</p>
+                  <p className="mt-1 text-sm opacity-60">View your uploaded media</p>
+                </button>
               </div>
+
+              <div className={`flex gap-8 border-b ${isLightMode ? 'border-amber-900/10' : 'border-white/[0.12]'}`} role="tablist" aria-label="Profile sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeProfileTab === 'details'}
+                  onClick={() => setActiveProfileTab('details')}
+                  className={`border-b-2 px-2 py-4 text-sm font-semibold transition-colors ${activeProfileTab === 'details' ? 'border-white text-white' : 'border-transparent text-gray-500 hover:text-gray-300'} ${isLightMode && activeProfileTab === 'details' ? 'text-amber-950' : ''}`}
+                >
+                  Details
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeProfileTab === 'uploads'}
+                  onClick={() => setActiveProfileTab('uploads')}
+                  className={`border-b-2 px-2 py-4 text-sm font-semibold transition-colors ${activeProfileTab === 'uploads' ? 'border-white text-white' : 'border-transparent text-gray-500 hover:text-gray-300'} ${isLightMode && activeProfileTab === 'uploads' ? 'text-amber-950' : ''}`}
+                >
+                  Photos & video
+                </button>
+              </div>
+
+              {activeProfileTab === 'details' ? (
+                <div className="space-y-8">
 
               {/* Identity Portfolio */}
               <WidgetCard title="Identity Portfolio" subtitle="Key identity attributes visible to community members" icon={<User size={18} />} isLightMode={isLightMode}>
@@ -2901,7 +2970,7 @@ import React, { useState, useEffect, useRef } from 'react';
                       <div
                         key={item.label}
                         className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                          isLightMode ? 'border-amber-900/5 bg-amber-50/30' : 'border-white/[0.04] bg-white/[0.01]'
+                          isLightMode ? 'border-amber-900/5 bg-amber-50/30' : 'border-[#29333F] bg-[#101820]'
                         }`}
                       >
                         <div>
@@ -2981,16 +3050,16 @@ import React, { useState, useEffect, useRef } from 'react';
                         {profile.bio}
                       </p>
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <span className={`rounded-xl border px-3 py-1 text-xs font-medium ${isLightMode ? 'bg-amber-50 text-amber-950' : 'bg-white/[0.02] text-gray-300'}`}>
+                        <span className={`rounded-xl border px-3 py-1 text-xs font-medium ${isLightMode ? 'bg-amber-50 text-amber-950' : 'border-[#29333F] bg-[#1C2530] text-gray-200'}`}>
                           {profile.occupation}
                         </span>
-                        <span className={`rounded-xl border px-3 py-1 text-xs font-medium ${isLightMode ? 'bg-amber-50 text-amber-950' : 'bg-white/[0.02] text-gray-300'}`}>
+                        <span className={`rounded-xl border px-3 py-1 text-xs font-medium ${isLightMode ? 'bg-amber-50 text-amber-950' : 'border-[#29333F] bg-[#1C2530] text-gray-200'}`}>
                           {profile.genderIdentity}
                         </span>
                       </div>
                     </div>
 
-                    <div className={`rounded-2xl border p-4 ${isLightMode ? 'border-amber-900/5 bg-amber-50/20' : 'border-white/[0.04] bg-white/[0.01]'}`}>
+                    <div className={`rounded-2xl border p-4 ${isLightMode ? 'border-amber-900/5 bg-amber-50/20' : 'border-[#29333F] bg-[#101820]'}`}>
                       <span className="text-[10px] font-bold uppercase tracking-wider opacity-50 block mb-3">
                         Interests Matrix
                       </span>
@@ -3039,7 +3108,7 @@ import React, { useState, useEffect, useRef } from 'react';
                     <motion.div
                       key={item.key}
                       className={`rounded-2xl border p-4 transition-all ${
-                        isLightMode ? 'border-amber-900/5 bg-amber-50/30' : 'border-white/[0.04] bg-white/[0.01]'
+                        isLightMode ? 'border-amber-900/5 bg-amber-50/30' : 'border-[#29333F] bg-[#101820]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -3066,7 +3135,7 @@ import React, { useState, useEffect, useRef } from 'react';
                     </motion.div>
                   ))}
 
-                  <motion.div className={`rounded-2xl border p-4 transition-all ${isLightMode ? 'border-amber-900/5 bg-amber-50/30' : 'border-white/[0.04] bg-white/[0.01]'}`}>
+                  <motion.div className={`rounded-2xl border p-4 transition-all ${isLightMode ? 'border-amber-900/5 bg-amber-50/30' : 'border-[#29333F] bg-[#101820]'}`}>
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-2">
                         <div className={`rounded-lg p-2 ${idVerified ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/10 text-gray-400'}`}>
@@ -3087,6 +3156,9 @@ import React, { useState, useEffect, useRef } from 'react';
                 </div>
               </WidgetCard>
 
+                </div>
+              ) : (
+              <>
               {/* Media Gallery */}
               <WidgetCard title="Media Gallery" subtitle="Visual presentation of your lifestyle profile" icon={<Camera size={18} />} isLightMode={isLightMode}>
                 {mediaUploadError && (
@@ -3163,7 +3235,7 @@ import React, { useState, useEffect, useRef } from 'react';
                             <div className={`flex h-full w-full flex-col items-center justify-center rounded-2xl border border-dashed text-sm font-semibold transition-all ${
                               isLightMode
                                 ? 'border-amber-900/20 bg-amber-50 text-amber-900 hover:bg-amber-100/60'
-                                : 'border-white/[0.15] bg-white/[0.01] text-gray-400 hover:bg-white/[0.03]'
+                                : 'border-[#29333F] bg-[#101820] text-gray-400 hover:bg-[#151C25]'
                             }`}>
                               <Video size={20} className="mb-1 text-yellow-500" />
                               <span>{isOwnProfile ? 'Add video' : 'Video required'}</span>
@@ -3188,7 +3260,7 @@ import React, { useState, useEffect, useRef } from 'react';
                           <div className={`flex h-full w-full flex-col items-center justify-center rounded-2xl border border-dashed text-sm font-semibold transition-all ${
                             isLightMode
                               ? 'border-amber-900/20 bg-amber-50 text-amber-900 hover:bg-amber-100/60'
-                              : 'border-white/[0.15] bg-white/[0.01] text-gray-400 hover:bg-white/[0.03]'
+                                : 'border-[#29333F] bg-[#101820] text-gray-400 hover:bg-[#151C25]'
                           }`}>
                             <Plus size={20} className="mb-1 text-yellow-500" />
                             <span>{isOwnProfile ? 'Add photo' : 'Empty slot'}</span>
@@ -3199,6 +3271,8 @@ import React, { useState, useEffect, useRef } from 'react';
                   })}
                 </div>
               </WidgetCard>
+              </>
+              )}
             </div>
 
             {renderMediaViewer()}
@@ -3218,7 +3292,7 @@ import React, { useState, useEffect, useRef } from 'react';
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0.95, opacity: 0 }}
                     transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-                    className={`fixed left-1/2 top-1/2 z-[80] w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-3xl border p-6 shadow-2xl ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-white/[0.05] bg-[#0B0B0E]'}`}
+                    className={`fixed left-1/2 top-1/2 z-[80] w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-3xl border p-6 shadow-2xl ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-[#28323E] bg-[#111820]'}`}
                     onClick={(event) => event.stopPropagation()}
                   >
                     <div className="flex items-center justify-between gap-3 mb-4">
@@ -3236,7 +3310,7 @@ import React, { useState, useEffect, useRef } from 'react';
                     </div>
 
                     <div className="space-y-4">
-                      <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-4">
+                      <div className="rounded-3xl border border-[#29333F] bg-[#151C25] p-4">
                         {pendingVideoUrl ? (
                           <video
                             src={pendingVideoUrl}
@@ -3252,7 +3326,7 @@ import React, { useState, useEffect, useRef } from 'react';
                       </div>
 
                       {pendingVideoDuration > 0 && (
-                        <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-4">
+                        <div className="rounded-3xl border border-[#29333F] bg-[#151C25] p-4">
                           <div className="flex items-center justify-between text-sm text-gray-300 mb-3">
                             <span>Start at</span>
                             <span>{formatTime(pendingVideoStart)} - {formatTime(Math.min(pendingVideoStart + 5, pendingVideoDuration))}</span>
@@ -3305,8 +3379,8 @@ import React, { useState, useEffect, useRef } from 'react';
             </AnimatePresence>
 
             {/* Sidebar widgets */}
-            <aside className="space-y-6">
-              <div className={`rounded-3xl border p-5 sm:p-6 transition-all ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-white/[0.05] bg-[#141419]'}`}>
+            <aside className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className={`rounded-3xl border p-5 sm:p-6 transition-all ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-[#28323E] bg-[#151C25]'}`}>
                 <div className="flex items-center gap-2 mb-4">
                   <CheckCircle2 size={16} className="text-green-400" />
                   <h4 className="text-xs font-bold uppercase tracking-wider">Profile Completion</h4>
@@ -3325,7 +3399,7 @@ import React, { useState, useEffect, useRef } from 'react';
 
                 <div className="space-y-2">
                   {profileCompletion.checklist.map((item) => (
-                    <div key={item.key} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2 text-xs">
+                    <div key={item.key} className="flex items-center justify-between rounded-xl border border-[#29333F] bg-[#1C2530] px-3 py-2 text-xs">
                       <span className="opacity-70">{item.label}</span>
                       <span className={item.done ? 'text-green-400' : 'text-gray-500'}>{item.done ? 'Done' : 'Missing'}</span>
                     </div>
@@ -3333,7 +3407,7 @@ import React, { useState, useEffect, useRef } from 'react';
                 </div>
               </div>
 
-              <div className={`rounded-3xl border p-5 sm:p-6 transition-all ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-white/[0.05] bg-[#141419]'}`}>
+              <div className={`rounded-3xl border p-5 sm:p-6 transition-all ${isLightMode ? 'border-amber-900/10 bg-white' : 'border-[#28323E] bg-[#151C25]'}`}>
                 <div className="flex items-center gap-2 mb-4">
                   <ShieldCheck size={16} className="text-yellow-500" />
                   <h4 className="text-xs font-bold uppercase tracking-wider">Profile Status Score</h4>
@@ -3357,28 +3431,6 @@ import React, { useState, useEffect, useRef } from 'react';
                 </p>
               </div>
 
-              <WidgetCard title="App Interface" subtitle="Personalize operational views" icon={<Sun size={16} />} isLightMode={isLightMode}>
-                <motion.button
-                  whileTap={{ scale: 0.98 }}
-                  onClick={onToggleLightMode}
-                  className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition-all ${
-                    isLightMode
-                      ? 'border-amber-900/10 bg-amber-50/50 text-amber-950 hover:bg-amber-100/50'
-                      : 'border-white/[0.06] bg-white/[0.02] text-white hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${isLightMode ? 'bg-white text-amber-950' : 'bg-white/[0.04] text-yellow-400'}`}>
-                      {isLightMode ? <Moon size={14} /> : <Sun size={14} />}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold">Theme Toggle Engine</p>
-                      <p className="text-[11px] opacity-50 mt-0.5">Currently: {isLightMode ? 'Light View' : 'Dark View'}</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={14} className="opacity-40" />
-                </motion.button>
-              </WidgetCard>
             </aside>
           </div>
 
@@ -3400,7 +3452,7 @@ import React, { useState, useEffect, useRef } from 'react';
                   className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
                 >
                   <div className={`flex w-full max-w-[920px] max-h-[calc(100vh-1.5rem)] flex-col overflow-hidden rounded-3xl border shadow-2xl sm:max-h-[calc(100vh-3rem)] ${
-                    isLightMode ? 'border-amber-900/10 bg-white' : 'border-white/[0.05] bg-[#0B0B0E]'
+                    isLightMode ? 'border-amber-900/10 bg-white' : 'border-[#28323E] bg-[#111820]'
                   }`}>
                     <div className="flex items-start justify-between gap-4 border-b border-white/10 p-4 sm:p-6">
                       <div>
@@ -3422,7 +3474,7 @@ import React, { useState, useEffect, useRef } from 'react';
                     <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                       <div className="grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
                         <div className="space-y-4">
-                          <div className={`overflow-hidden rounded-3xl border ${isLightMode ? 'border-amber-900/10 bg-amber-50/30' : 'border-white/[0.08] bg-white/[0.02]'}`}>
+                          <div className={`overflow-hidden rounded-3xl border ${isLightMode ? 'border-amber-900/10 bg-amber-50/30' : 'border-[#29333F] bg-[#151C25]'}`}>
                             <div className="mx-auto w-full max-w-[420px] p-3 sm:p-4">
                               <div className={`relative mx-auto overflow-hidden rounded-2xl border ${
                                 photoEditorAspect === 'portrait' ? 'aspect-[4/5]' :
@@ -3461,7 +3513,7 @@ import React, { useState, useEffect, useRef } from 'react';
                                         ? 'border-yellow-500/40 bg-yellow-500/15 text-yellow-200'
                                         : isLightMode
                                           ? 'border-amber-900/10 bg-amber-50/50 text-amber-950 hover:bg-amber-100/60'
-                                          : 'border-white/[0.08] bg-white/[0.03] text-gray-200 hover:bg-white/[0.06]'
+                                          : 'border-[#29333F] bg-[#1C2530] text-gray-200 hover:bg-[#232E3A]'
                                     }`}
                                   >
                                     <p className="text-sm font-bold">{option.label}</p>
@@ -3481,7 +3533,7 @@ import React, { useState, useEffect, useRef } from 'react';
                                     className={`flex-1 rounded-2xl border px-3 py-2.5 text-sm font-semibold transition-all ${
                                       isLightMode
                                         ? 'border-amber-900/10 bg-amber-50/50 text-amber-950 hover:bg-amber-100/60'
-                                        : 'border-white/[0.08] bg-white/[0.03] text-gray-200 hover:bg-white/[0.06]'
+                                        : 'border-[#29333F] bg-[#1C2530] text-gray-200 hover:bg-[#232E3A]'
                                     }`}
                                   >
                                     Rotate left
@@ -3492,7 +3544,7 @@ import React, { useState, useEffect, useRef } from 'react';
                                     className={`flex-1 rounded-2xl border px-3 py-2.5 text-sm font-semibold transition-all ${
                                       isLightMode
                                         ? 'border-amber-900/10 bg-amber-50/50 text-amber-950 hover:bg-amber-100/60'
-                                        : 'border-white/[0.08] bg-white/[0.03] text-gray-200 hover:bg-white/[0.06]'
+                                        : 'border-[#29333F] bg-[#1C2530] text-gray-200 hover:bg-[#232E3A]'
                                     }`}
                                   >
                                     Rotate right
@@ -3519,7 +3571,7 @@ import React, { useState, useEffect, useRef } from 'react';
                           </div>
                         </div>
 
-                        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+                        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-[#29333F] bg-[#151C25] p-4 sm:p-5">
                           <div className="space-y-3">
                             <p className="text-xs font-bold uppercase tracking-[0.2em] text-yellow-400/80">What happens next</p>
                             <div className="space-y-2 text-sm text-gray-300">
@@ -3608,7 +3660,7 @@ import React, { useState, useEffect, useRef } from 'react';
                       className={`flex-1 rounded-lg border px-4 py-3 text-sm font-semibold transition-all ${
                         isLightMode
                           ? 'border-amber-900/10 bg-amber-50 text-amber-950 hover:bg-amber-100'
-                          : 'border-white/[0.08] bg-white/[0.03] text-white hover:bg-white/[0.06]'
+                          : 'border-[#29333F] bg-[#1C2530] text-white hover:bg-[#232E3A]'
                       } ${isDeleting ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
                       Cancel
@@ -3647,7 +3699,7 @@ import React, { useState, useEffect, useRef } from 'react';
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
                   className={`fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-3xl border p-8 shadow-2xl ${
-                    isLightMode ? 'border-amber-900/10 bg-white' : 'border-white/[0.05] bg-[#0B0B0E]'
+                    isLightMode ? 'border-amber-900/10 bg-white' : 'border-[#28323E] bg-[#111820]'
                   }`}
                 >
                   <div className="mb-6 flex items-center gap-3">
@@ -3679,7 +3731,7 @@ import React, { useState, useEffect, useRef } from 'react';
                         disabled
                         placeholder={verificationModal.channel === 'email' ? 'name@example.com' : '+234 803 456 7890'}
                         className={`w-full rounded-lg border px-4 py-3 text-sm outline-none opacity-60 cursor-not-allowed ${
-                          isLightMode ? 'border-amber-900/10 bg-amber-50' : 'border-white/[0.08] bg-white/[0.03]'
+                          isLightMode ? 'border-amber-900/10 bg-amber-50' : 'border-[#29333F] bg-[#1C2530]'
                         }`}
                       />
                       <p className="text-[11px] text-gray-500 mt-1">From your registered account</p>
@@ -3696,7 +3748,7 @@ import React, { useState, useEffect, useRef } from 'react';
                         className={`w-full rounded-lg border px-4 py-3 text-sm text-center tracking-[0.5em] font-mono outline-none transition-all ${
                           isLightMode
                             ? 'border-amber-600/20 focus:border-amber-600/50 bg-white'
-                            : 'border-white/[0.08] focus:border-yellow-500/50 bg-white/[0.03]'
+                            : 'border-[#29333F] focus:border-yellow-500/50 bg-[#1C2530]'
                         }`}
                       />
                       <p className="text-[11px] text-gray-500 mt-1">
@@ -3723,7 +3775,7 @@ import React, { useState, useEffect, useRef } from 'react';
                       className={`flex-1 rounded-lg border px-4 py-3 text-sm font-semibold transition-all ${
                         isLightMode
                           ? 'border-amber-900/10 bg-amber-50 text-amber-950 hover:bg-amber-100'
-                          : 'border-white/[0.08] bg-white/[0.03] text-white hover:bg-white/[0.06]'
+                          : 'border-[#29333F] bg-[#1C2530] text-white hover:bg-[#232E3A]'
                       } ${(verificationLoading || verificationResendLoading) ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
                       Cancel
@@ -3732,7 +3784,7 @@ import React, { useState, useEffect, useRef } from 'react';
                       whileTap={{ scale: 0.98 }}
                       onClick={resendVerificationCode}
                       disabled={verificationLoading || verificationResendLoading}
-                      className="flex-1 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="flex-1 rounded-lg border border-[#29333F] bg-[#1C2530] px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-[#232E3A] disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                     >
                       {verificationResendLoading ? (
                         <><Loader size={14} className="animate-spin" /><span>Resending...</span></>

@@ -146,11 +146,12 @@ export async function swipeUser(req, res) {
 
     // Check if swipe already exists
     const existingSwipe = await query(
-      `SELECT id FROM swipes WHERE swiper_id = ? AND swiped_user_id = ?`,
+      `SELECT id, direction FROM swipes WHERE swiper_id = ? AND swiped_user_id = ?`,
       [user_id, swiped_user_id]
     );
 
     const swipeId = uuidv4();
+    const alreadyRightSwiped = existingSwipe.rows?.[0]?.direction === 'right';
     
     if (existingSwipe.rows && existingSwipe.rows.length > 0) {
       // Update existing swipe
@@ -239,6 +240,23 @@ export async function swipeUser(req, res) {
 
           return res.json({ match: true, message: '✅ It\'s a match!' });
         }
+      } else if (!alreadyRightSwiped) {
+        const senderRes = await query('SELECT display_name, username FROM users WHERE id = ?', [user_id]);
+        const senderName = senderRes.rows?.[0]?.display_name || senderRes.rows?.[0]?.username || 'Someone';
+        await createNotification({
+          userId: swiped_user_id,
+          notificationType: 'friend_request',
+          title: `${senderName} sent you a friend request`,
+          body: 'Visit Nearby to view their profile and decide whether to connect.',
+          relatedUserId: user_id,
+          payload: {
+            senderId: user_id,
+            title: `${senderName} sent you a friend request`,
+            body: 'Visit Nearby to view their profile and decide whether to connect.',
+            url: '/nearby',
+          },
+          url: '/nearby',
+        });
       }
     }
 

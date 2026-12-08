@@ -9,7 +9,7 @@ const LOCAL_ACTIVITY_EVENT = 'junto-local-activity-updated';
 export type LocalNotification = {
   id: string;
   recipientUserId?: string;
-  type: 'interest' | 'message' | 'application' | 'system' | 'event';
+  type: 'interest' | 'message' | 'friend_request' | 'application' | 'system' | 'event';
   title: string;
   description: string;
   createdAt: string;
