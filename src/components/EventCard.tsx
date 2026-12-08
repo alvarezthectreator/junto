@@ -129,20 +129,28 @@ export function EventCard({
     <motion.div
       initial={{
         opacity: 0,
-        y: 20
+        y: variant === 'feed' ? 16 : 20,
+        scale: variant === 'feed' ? 0.97 : 1
       }}
       animate={{
         opacity: 1,
-        y: 0
+        y: 0,
+        scale: 1
       }}
       transition={{
-        duration: 0.8,
-        delay: index * 0.15,
-        ease: 'easeOut'
+        type: 'spring',
+        stiffness: 220,
+        damping: 22,
+        delay: variant === 'feed' ? Math.min(index * 0.045, 0.27) : index * 0.15
       }}
       whileHover={{
-        y: eventExpired ? 0 : -4
+        y: eventExpired ? 0 : variant === 'feed' ? -8 : -4,
+        scale: eventExpired || variant !== 'feed' ? 1 : 1.012,
+        boxShadow: variant === 'feed' && !eventExpired
+          ? '0 20px 55px rgba(2, 132, 199, 0.18)'
+          : undefined
       }}
+      whileTap={variant === 'feed' && !eventExpired ? { scale: 0.99 } : undefined}
       onClick={() => {
         if (!eventExpired) {
           onCardClick?.();
@@ -199,34 +207,43 @@ export function EventCard({
         className={`p-3 sm:p-4 md:p-6 flex flex-col flex-1 relative z-10 ${resolvedCoverImage ? 'pt-2 sm:pt-3 md:pt-4' : ''}`}>
         {variant === 'feed' && (
           <div className="mb-5 flex items-center gap-5 border-b border-[#26384B] pb-4">
-            <button
+            <motion.button
               type="button"
               aria-label={isLiked ? 'Unlike event' : 'Like event'}
               aria-pressed={isLiked}
               onClick={(event) => { event.stopPropagation(); onLike?.(); }}
+              whileHover={{ y: -2, scale: 1.08 }}
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 16 }}
               className={`inline-flex items-center gap-2 text-sm font-semibold transition-colors ${isLiked ? 'text-rose-400' : 'text-slate-300 hover:text-rose-300'}`}
             >
               <Heart size={20} className={isLiked ? 'fill-current' : ''} />
               <span>{isLiked ? 'Liked' : 'Like'}</span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               aria-label="Open event comments and details"
               onClick={(event) => { event.stopPropagation(); onComments?.(); }}
+              whileHover={{ y: -2, scale: 1.08 }}
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 16 }}
               className="inline-flex items-center gap-2 text-sm font-semibold text-slate-300 transition-colors hover:text-sky-200"
             >
               <MessageCircle size={20} />
               <span>Comment</span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               aria-label={isSaved ? 'Remove from saved plans' : 'Save plan'}
               aria-pressed={isSaved}
               onClick={(event) => { event.stopPropagation(); onSaveChange?.(!isSaved); }}
+              whileHover={{ y: -2, scale: 1.08 }}
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 16 }}
               className={`ml-auto inline-flex items-center gap-2 text-sm font-semibold transition-colors ${isSaved ? 'text-sky-200' : 'text-slate-400 hover:text-white'}`}
             >
               <Bookmark size={19} className={isSaved ? 'fill-current' : ''} />
-            </button>
+            </motion.button>
           </div>
         )}
 
@@ -350,12 +367,15 @@ export function EventCard({
 
         {/* Actions */}
         <div className="flex items-center gap-2 sm:gap-3 mt-auto w-full">
-          <button
+          <motion.button
             onClick={(event) => {
               event.stopPropagation();
               onInterested?.();
             }}
             disabled={eventExpired || isAtCapacity}
+            whileHover={!eventExpired && !isAtCapacity ? { y: -2, scale: 1.015 } : undefined}
+            whileTap={!eventExpired && !isAtCapacity ? { scale: 0.98 } : undefined}
+            transition={{ type: 'spring', stiffness: 380, damping: 18 }}
             className={`flex-1 py-2 sm:py-2.5 md:py-3 rounded-lg sm:rounded-xl md:rounded-2xl font-semibold text-xs sm:text-sm transition-all duration-200 ${
               eventExpired 
                 ? 'bg-gray-600 text-gray-300 cursor-not-allowed opacity-50'
@@ -367,15 +387,18 @@ export function EventCard({
             }`}>
             
             {eventExpired ? 'Expired' : isAtCapacity ? 'Full' : onInterested ? 'Interested' : 'View event →'}
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             onClick={handleShare}
+            whileHover={{ y: -2, scale: 1.06 }}
+            whileTap={{ scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 17 }}
             className="p-2 sm:p-2.5 md:p-3 rounded-lg sm:rounded-xl md:rounded-2xl bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
             title="Share"
             aria-label="Share event"
           >
             <Share2 size={16} className="sm:w-4 sm:h-4 md:w-5 md:h-5" />
-          </button>
+          </motion.button>
 
           <WhatsAppShareButton
             type="event"

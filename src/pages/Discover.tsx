@@ -647,7 +647,12 @@ export function Discover({ onOpenEvent, currentUser, selectedLocation = 'Lagos' 
               <ChevronDown size={16} className={`transition-transform ${showCityMenu ? 'rotate-180' : ''}`} />
             </button>
             {showCityMenu && (
-              <div className="absolute left-0 top-full z-[60] mt-2 w-full min-w-48 overflow-hidden rounded-2xl border border-[#26384B] bg-[#111B26] shadow-[0_18px_48px_rgba(0,0,0,0.45)]">
+              <motion.div
+                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                className="absolute left-0 top-full z-[60] mt-2 w-full min-w-48 overflow-hidden rounded-2xl border border-[#26384B] bg-[#111B26] shadow-[0_18px_48px_rgba(0,0,0,0.45)]"
+              >
                 {cityOptions.map((option) => {
                   const isActive = selectedCity === option;
                   return (
@@ -657,7 +662,7 @@ export function Discover({ onOpenEvent, currentUser, selectedLocation = 'Lagos' 
                     </button>
                   );
                 })}
-              </div>
+              </motion.div>
             )}
           </div>
 
@@ -675,15 +680,15 @@ export function Discover({ onOpenEvent, currentUser, selectedLocation = 'Lagos' 
             {filters.map((filter) => {
               const isActive = activeFilter === filter;
               return (
-                <button key={filter} type="button" onClick={() => setActiveFilter(filter)} aria-pressed={isActive} className={`relative rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${isActive ? 'text-sky-200' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
+                <motion.button key={filter} type="button" onClick={() => setActiveFilter(filter)} aria-pressed={isActive} whileHover={{ y: -1, scale: 1.035 }} whileTap={{ scale: 0.96 }} transition={{ type: 'spring', stiffness: 420, damping: 18 }} className={`relative rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${isActive ? 'text-sky-200' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
                   {isActive && <motion.span layoutId="activeFilterBg" className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-sky-300" transition={{ type: 'spring', stiffness: 300, damping: 30 }} />}
                   <span className="relative z-10 whitespace-nowrap">{filter}</span>
-                </button>
+                </motion.button>
               );
             })}
-            <button type="button" aria-pressed={showSavedOnly} onClick={() => setShowSavedOnly((current) => !current)} className={`ml-1 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${showSavedOnly ? 'border-sky-300/30 bg-sky-400/10 text-sky-200' : 'border-[#26384B] text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
+            <motion.button type="button" aria-pressed={showSavedOnly} onClick={() => setShowSavedOnly((current) => !current)} whileHover={{ y: -1, scale: 1.035 }} whileTap={{ scale: 0.96 }} transition={{ type: 'spring', stiffness: 420, damping: 18 }} className={`ml-1 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${showSavedOnly ? 'border-sky-300/30 bg-sky-400/10 text-sky-200' : 'border-[#26384B] text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
               <Bookmark size={15} className={showSavedOnly ? 'fill-current' : ''} />Saved
-            </button>
+            </motion.button>
           </div>
         </nav>
 
