@@ -26,9 +26,10 @@ interface SidebarProps {
   onClearSelectedUser?: () => void;
   isVisible?: boolean;
   variant?: 'default' | 'feed';
+  mobileGlobal?: boolean;
 }
 
-export function Sidebar({ activeNav, onLogout, handleLogout, onNavigate, setActiveNav, onCloseSidebar, onClearSelectedUser, isVisible = true, variant = 'feed' }: SidebarProps) {
+export function Sidebar({ activeNav, onLogout, handleLogout, onNavigate, setActiveNav, onCloseSidebar, onClearSelectedUser, isVisible = true, variant = 'feed', mobileGlobal = false }: SidebarProps) {
   const navigate = useNavigate();
   const isFeedLayout = variant === 'feed';
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -92,7 +93,7 @@ export function Sidebar({ activeNav, onLogout, handleLogout, onNavigate, setActi
 
   return (
     <motion.div 
-      className={`app-desktop-sidebar fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-gradient-to-t from-[#0F0F13]/99 to-[#0F0F13]/95 px-2 md:px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:py-3 md:pb-3 rounded-t-3xl shadow-[0_-12px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl ${isFeedLayout ? 'md:inset-y-0 md:left-0 md:right-auto md:flex md:h-screen md:w-[76px] md:flex-col md:rounded-none md:border-r md:border-t-0 md:bg-[#0a0f12] md:px-2 md:py-4 md:pb-4 md:shadow-none' : ''}`}
+      className={`app-desktop-sidebar ${mobileGlobal ? 'app-global-mobile-nav' : ''} fixed inset-x-0 bottom-0 z-50 w-full border-t border-white/10 bg-[#0B1016]/95 px-1.5 pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-14px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl md:px-4 md:py-3 md:pb-3 ${mobileGlobal ? 'md:hidden' : 'rounded-t-2xl'} ${isFeedLayout && !mobileGlobal ? 'md:inset-y-0 md:left-0 md:right-auto md:flex md:h-screen md:w-[76px] md:flex-col md:rounded-none md:border-r md:border-t-0 md:bg-[#0a0f12] md:px-2 md:py-4 md:pb-4 md:shadow-none' : ''}`}
       initial={{ y: 100, opacity: 0 }}
       animate={{ y: isVisible ? 0 : 100, opacity: isVisible ? 1 : 0 }}
       transition={{ type: 'spring', stiffness: 220, damping: 24 }}

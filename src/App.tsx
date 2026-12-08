@@ -364,6 +364,10 @@ export function App() {
       setActiveNav('Safety');
     } else if (page === 'profile' || page === 'public-profile') {
       setActiveNav('Profile');
+    } else if (page === 'notifications') {
+      setActiveNav('Notifications');
+    } else if (page === 'settings') {
+      setActiveNav('Settings');
     }
   }, [location.pathname]);
 
@@ -1163,6 +1167,17 @@ export function App() {
                 <div className="fixed left-0 top-0 z-[10000] h-1 w-full overflow-hidden bg-white/10">
                   <div className="h-full w-1/3 animate-pulse bg-gradient-to-r from-[#F59E0B] via-[#FB923C] to-[#F59E0B]" />
                 </div>
+              )}
+              {isAuthenticated && hasEntered && !['landing', 'signup-otp', 'forgot-password', 'onboarding-interests', 'onboarding-location', 'admin-login', 'admin', 'admin-users', 'admin-high-risk', 'admin-safety-plans', 'admin-listings', 'admin-system'].includes(currentPage) && (
+                <Sidebar
+                  mobileGlobal
+                  variant="feed"
+                  activeNav={activeNav}
+                  handleLogout={handleLogout}
+                  onNavigate={navigateToPage}
+                  setActiveNav={setActiveNav}
+                  onClearSelectedUser={() => setSelectedUser(null)}
+                />
               )}
               <div
                 id="app-main"
